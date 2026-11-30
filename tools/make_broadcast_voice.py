@@ -1,31 +1,71 @@
-"""Record the 민방위 경보 방송 lines with a neural Korean voice (one mp3 per sentence).
+"""Record the 민방위 경보 방송 lines with Microsoft Azure AI Speech neural TTS (one mp3 per sentence).
 
-    pip install edge-tts
-    python tools/make_broadcast_voice.py            # only lines that have no file yet
-    python tools/make_broadcast_voice.py --force    # record every line again
+Uses the official Azure AI Speech REST API (free F0 tier is enough: about 3,000 characters here,
+the free tier allows 500,000 per month). Only the Python standard library is needed.
+
+    1. Azure portal -> create a "Speech" resource (pricing tier Free F0), open "Keys and Endpoint"
+    2. Put the key and region in environment variables (never commit the key):
+         PowerShell:  $env:AZURE_SPEECH_KEY = "..." ; $env:AZURE_SPEECH_REGION = "koreacentral"
+         bash:        export AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=koreacentral
+    3. python tools/make_broadcast_voice.py            # only lines that have no file yet
+       python tools/make_broadcast_voice.py --force    # record every line again
 
 Reads assets/sounds/broadcast/lines.json (made by tools/broadcast_lines.mjs) and writes the mp3 files
-next to it. edge-tts uses the online Microsoft Edge "read aloud" voices (needs internet). The voice
-and speed come from lines.json ("voice", "rate"); --voice / --rate override them, e.g.
-    python tools/make_broadcast_voice.py --force --voice ko-KR-HyunsuMultilingualNeural --rate +20%
+next to it. The voice and speed come from lines.json ("voice", "rate"); --voice / --rate override them, e.g.
+    python tools/make_broadcast_voice.py --force --voice ko-KR-HyunsuNeural --rate +20%
 The game adds the loudspeaker sound itself (alerts.js), so the files stay clean.
 """
 import argparse
-import asyncio
 import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
-
-import edge_tts
+from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent.parent / 'assets' / 'sounds' / 'broadcast'
+FORMAT = 'audio-24khz-48kbitrate-mono-mp3'
 
 
-async def main():
+def ssml(text, voice, rate):
+    return (f"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ko-KR'>"
+            f"<voice name='{voice}'><prosody rate='{rate}'>{escape(text)}</prosody></voice></speak>")
+
+
+def synthesize(text, voice, rate, key, region):
+    req = urllib.request.Request(
+        f'https://{region}.tts.speech.microsoft.com/cognitiveservices/v1',
+        data=ssml(text, voice, rate).encode('utf-8'),
+        headers={
+            'Ocp-Apim-Subscription-Key': key,
+            'Content-Type': 'application/ssml+xml',
+            'X-Microsoft-OutputFormat': FORMAT,
+            'User-Agent': 'broadcast-voice',
+        })
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 3:      # free tier rate limit: wait and try again
+                time.sleep(2 ** attempt * 2)
+                continue
+            if e.code in (401, 403):
+                sys.exit(f'Azure refused the key ({e.code}). Check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.')
+            raise
+
+
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--voice')
     ap.add_argument('--rate')
     args = ap.parse_args()
+    key, region = os.environ.get('AZURE_SPEECH_KEY'), os.environ.get('AZURE_SPEECH_REGION')
+    if not key or not region:
+        sys.exit('Set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION first (see the top of this file).')
     data = json.loads((HERE / 'lines.json').read_text(encoding='utf-8'))
     voice = args.voice or data['voice']
     rate = args.rate or data['rate']
@@ -33,14 +73,15 @@ async def main():
         out = HERE / line['file']
         if out.exists() and not args.force:
             continue
-        await edge_tts.Communicate(line['text'], voice, rate=rate).save(str(out))
+        out.write_bytes(synthesize(line['text'], voice, rate, key, region))
         print(f"{line['file']}  {line['text']}")
     for line in data['lines']:              # the game loads only lines marked as recorded
         line['recorded'] = (HERE / line['file']).exists()
     data['voice'], data['rate'] = voice, rate
+    data['tts'] = 'Microsoft Azure AI Speech'
     (HERE / 'lines.json').write_text(json.dumps(data, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
-    print(f'done: {voice} {rate}')
+    print(f'done: Azure AI Speech {voice} {rate}')
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    main()

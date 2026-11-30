@@ -20,5 +20,5 @@ STAGES.forEach((s, i) => {
 const out = new URL('../assets/sounds/broadcast/lines.json', import.meta.url);
 writeFileSync(out, JSON.stringify({
   _comment: 'Sentences of the 민방위 경보 방송 (made by tools/broadcast_lines.mjs). The game plays file for text; lines without a file use the browser voice.',
-  voice: 'ko-KR-InJoonNeural', rate: '+25%', lines }, null, 1) + '\n');
+  tts: 'Microsoft Azure AI Speech', voice: 'ko-KR-InJoonNeural', rate: '+25%', lines }, null, 1) + '\n');
 console.log(`${lines.length} lines -> ${out.pathname}`);

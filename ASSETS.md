@@ -94,6 +94,15 @@
 | `kenney-ui-audio` | Kenney UI Audio, https://kenney.nl/assets/ui-audio | 51 |
 | `opengameart-dog-sounds` | OpenGameArt "dog sounds" (pauliuw), "dog barking mono" (HaelDB) | 10 |
 
+## 민방위 경보 방송 음성 (`assets/sounds/broadcast`)
+
+음성: Microsoft Azure AI Speech 신경망 TTS(ko-KR-InJoonNeural)
+
+- 실제 방송 녹음은 쓰지 않았습니다. 대본(`lines.json`, `web/stages.js`에서 뽑음)을 Azure AI Speech 공식 REST API로 합성했습니다(무료 F0 등급, 속도 +25%).
+- 문장마다 mp3 하나(`line_01.mp3` …)이고, 확성기 느낌(대역 제한, 울림)은 게임이 재생할 때 `web/alerts.js`에서 입힙니다. 파일 자체는 효과 없는 원음입니다.
+- 다시 만드는 법: `node tools/broadcast_lines.mjs`로 대본을 갱신하고, Azure 키와 지역을 환경 변수에 넣은 뒤 `python tools/make_broadcast_voice.py --force`. 키는 저장소에 넣지 않습니다.
+- 보고서 출처 칸에는 위 "음성:" 문구를 그대로 적습니다.
+
 ## HDRI (Poly Haven, polyhaven.com)
 
 | 파일 | 내용 | 받은 곳 |
