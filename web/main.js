@@ -197,7 +197,10 @@ function updateCamera(dt) {
 
 // ------------------------------------------------------------ input
 const keys = new Set();
+const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const down = (...codes) => codes.some((c) => keys.has(c));
 addEventListener('keydown', (e) => {
+  if (ARROWS.has(e.code)) e.preventDefault();            // arrow keys move the player, not the page
   keys.add(e.code);
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'KeyE' && !e.repeat) player.wave();
@@ -232,8 +235,8 @@ function moveInput() {
   const fwd = camForward();
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
   const m = new THREE.Vector3()
-    .addScaledVector(fwd, (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0))
-    .addScaledVector(right, (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0));
+    .addScaledVector(fwd, (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0))
+    .addScaledVector(right, (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0));
   if (m.lengthSq() > 0) walkTarget = null;              // keys override click-to-move
   else if (walkTarget) {
     m.subVectors(walkTarget, player.pos).setY(0);
