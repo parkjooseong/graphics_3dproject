@@ -1,7 +1,7 @@
 {
  "_comment": "Sentences of the 민방위 경보 방송 (made by tools/broadcast_lines.mjs). The game plays file for text; lines without a file use the browser voice.",
  "voice": "ko-KR-InJoonNeural",
- "rate": "+15%",
+ "rate": "+25%",
  "lines": [
   {
    "file": "line_01.mp3",
