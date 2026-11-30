@@ -97,9 +97,7 @@ export class StageHud {
   update() {
     if (this.m.state === 'idle' || this.m.state === 'ending') return;
     const t = Math.max(0, this.m.timeLeft);
-    const held = !!this.m.held && this.m.state === 'running';
-    this.timer.classList.toggle('held', held);
-    if (held) { this.timer.textContent = '방송 중 · Enter로 바로 시작'; return; }
+    // while the broadcast holds the timer it simply shows the full time (Enter still starts it)
     this.timer.textContent = `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
     this.timer.classList.toggle('low', this.m.state === 'running' && t <= 10);
   }
