@@ -89,6 +89,12 @@
   #flash.on { animation: siren-flash 8s ease-in-out infinite; }
   @keyframes siren-flash { 0% { opacity: 0.15; } 62% { opacity: 1; } 100% { opacity: 0.15; } }   /* 5 s up, 3 s down */
   #flash { box-shadow: inset 0 0 90px 22px rgba(255, 40, 40, 0.55); }
+  /* entering or leaving a shelter (interiors.js): black fade and a one-line note */
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }   /* first in <body>: the HUD stays on top */
+  #place-note { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 4; padding: 10px 22px;
+                border-radius: 10px; background: rgba(8, 10, 14, 0.7); color: #fff; font-size: 20px; font-weight: 600;
+                pointer-events: none; white-space: nowrap; }
+  #place-note[hidden] { display: none; }
   #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
           justify-content: center; gap: 14px; background: rgba(10, 16, 24, 0.86); color: #fff; text-align: center; cursor: pointer; }
   #gate[hidden] { display: none; }
@@ -108,6 +114,7 @@
 </script>
 </head>
 <body>
+<div id="fade"></div>
 <!-- developer help and fps: hidden for players, shown with ?debug=1 or the ` key -->
 <div id="hud" hidden>
   WASD / arrow keys move, Shift sprint, E wave, Enter 타이머 바로 시작 / skip message<br>
@@ -123,6 +130,7 @@
 </div>
 <div id="stage-msg" hidden></div>
 <div id="flash"></div>
+<div id="place-note" hidden></div>
 <div id="caption" hidden>
   <div class="who"><svg viewBox="0 0 24 24" fill="#ffd35c"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>민방위 경보 방송</div>
   <div class="text"></div>

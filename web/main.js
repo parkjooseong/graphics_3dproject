@@ -5,16 +5,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { Animator, Player } from './actors.js';
+import { Animator, Player, headingOf } from './actors.js';
 import { makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
 import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
+import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateExitTags } from './interiors.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -98,6 +99,14 @@ const props = await Promise.all(data.props.map(place));
 for (const p of props) { p.obj.updateMatrixWorld(true); p.box = new THREE.Box3().setFromObject(p.obj); }
 const colliders = props.map((p) => makeCollider(p.obj.name, p.box, p.obj.position)).filter(Boolean);
 
+// shelter rooms behind the entrances (interiors.js): their furniture is picked like the town
+// props, their walls and furniture block the player, and each room has its own lighting
+const interiors = await buildInteriors(scene, loader);
+for (const p of props) if (p.obj.name === 'subway_entrance_small') cutStairwell(p.obj);   // see into the stairwell
+props.push(...interiors.props);
+colliders.push(...interiors.colliders);
+const lighting = new Lighting(scene, sun, { bg: sky, fog: scene.fog.density, sun: sun.intensity, env: scene.environmentIntensity });
+
 const p = await place(data.player);
 const player = new Player(p.obj, new Animator(p.obj, p.clips), colliders);
 
@@ -106,7 +115,7 @@ const sound = new Sound(scene);
 sound.load().catch((e) => console.warn('sound off:', e));   // load in the background; the game starts silent
 // hard ground (roads, pavements, plazas) for footstep sounds: footprints of road and tile pieces
 const hardGround = props.filter((p) => p.obj.name.includes('road') || p.obj.name.includes('tile')).map((p) => p.box);
-const surface = (q) => (hardGround.some((b) => q.x >= b.min.x && q.x <= b.max.x && q.z >= b.min.z && q.z <= b.max.z) ? 'hard' : 'grass');
+const surface = (q) => (roomAt(q.x, q.z) || hardGround.some((b) => q.x >= b.min.x && q.x <= b.max.x && q.z >= b.min.z && q.z <= b.max.z) ? 'hard' : 'grass');
 const up = (q, h) => q.clone().add(new THREE.Vector3(0, h, 0));
 player.onStep.push((pl) => sound.play('step_' + surface(pl.pos), pl.pos.clone()));
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => sound.resume());
@@ -164,9 +173,20 @@ const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? 
 stageHud.smsText = (s) => alerts.smsText(s);
 if (alerts.log) window.alertsForTest = alerts;
 if (params.get('phone') === 'iphone') alerts.togglePhoneStyle();
-function teleport([x, z]) {
+// entrances and exits: fade to black, move the player, fade back in (interiors.js)
+const doors = new Doorways((to, door, leaving) => {
+  const away = new THREE.Vector3(to[0] - door[0], 0, to[1] - door[1]);   // face into the room / away from the door
+  teleport(to, null);
+  player.obj.rotation.y = headingOf(away);
+  // entering: camera behind the player. Leaving: behind it is the building, so look back at the door
+  cam.yaw = leaving ? Math.atan2(away.x, away.z) : Math.atan2(-away.x, -away.z);
+});
+function teleport([x, z], note = '') {
   player.pos.set(x, 0, z);
   walkTarget = null;
+  doors.reset(player.pos);
+  cam.target.copy(player.pos).y += 1.4;      // no camera swoop across the map
+  if (note !== null) doors.flash(note);       // a (re)started stage fades in from black
 }
 stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts again from its alert
 if (params.get('stagelog')) {                       // test option: record the machine's events
@@ -219,11 +239,19 @@ const camForward = () => new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.
 function updateCamera(dt) {
   const goal = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
   cam.target.lerp(goal, 1 - Math.exp(-10 * dt));
-  const cp = Math.cos(cam.pitch);
-  camera.position.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp)
-    .multiplyScalar(cam.dist).add(cam.target);
+  // indoors the camera comes closer and looks down more, so it stays over the room
+  // (a ?cam= test view keeps its own numbers)
+  const room = roomAt(player.pos.x, player.pos.z), near = room && !params.get('cam');
+  const dist = near ? Math.min(cam.dist, 7) : cam.dist;
+  const pitch = near ? Math.max(cam.pitch, 0.75) : cam.pitch;
+  const cp = Math.cos(pitch);
+  camera.position.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp)
+    .multiplyScalar(dist).add(cam.target);
   camera.lookAt(cam.target);
   camera.updateMatrixWorld();
+  lighting.apply(room);
+  cutaway(interiors.walls, room, camera.position);   // lower the walls in front of the camera
+  updateExitTags(interiors.exitTags, player.pos);
   // keep the shadow camera centred on the player
   sun.target.position.copy(player.pos);
   sun.position.copy(player.pos).addScaledVector(sunDir, -60);
@@ -327,7 +355,9 @@ function step(dt) {
   if (demo) demoStep(simT, dt);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const before = player.pos.clone();
-  player.update(dt, moveInput(), sprint);
+  doors.update(dt, player.pos);
+  if (doors.locked) walkTarget = null;                  // no walking while the screen goes black
+  player.update(dt, doors.locked ? new THREE.Vector3() : moveInput(), sprint);
   if (walkTarget) {                                     // blocked by a wall for a while: give up
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z);
     stuck = moved < 0.3 * Player.WALK * dt ? stuck + dt : 0;
@@ -371,6 +401,7 @@ else {
   addEventListener('keydown', go, true);
   gate.addEventListener('click', go);
 }
+if (params.get('at')) teleport(params.get('at').split(',').map(Number), null);   // test option: ?at=x,z
 updateCamera(0);
 
 if (params.get('t')) {
