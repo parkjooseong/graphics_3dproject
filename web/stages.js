@@ -16,18 +16,23 @@
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
 //   action(stage, id)            a required action was done
 
+import { ROOMS } from './layout.js';
+
 export const REGION = '한빛시 지역';  // the (made-up) town named in the 문자 and 방송
 export const TIME_LIMIT = 60;       // seconds per stage
 export const CLEAR_PAUSE = 3;       // seconds the success line stays before the next alert
 export const FAIL_PAUSE = 5;        // seconds the answer line stays before the restart
 
-// Placeholder places in the starter town (x, z on the ground, radius in m).
-// Shelter interiors replace these trigger zones in a later step.
+// Places the stages ask for. The three shelters are rooms behind an entrance (layout.js):
+// being inside the room is being at the place. The plaza is an open-air ring in the town.
+//   room places: { name, room, marker, r }   marker/r = the entrance ring in the town
+//   ring places: { name, pos, r }            x, z on the ground and radius in m
+const room = (id) => ({ name: ROOMS[id].name, room: ROOMS[id], marker: ROOMS[id].outside.at, r: ROOMS[id].outside.r });
 export const PLACES = {
-  home:        { name: '집',               pos: [1.5, 21.6],  r: 1.6 },
-  underground: { name: '지하 대피소',      pos: [-29.6, 0],   r: 1.6 },
-  upstairs:    { name: '상가 건물 위층',   pos: [29.6, 0],    r: 1.6 },
-  plaza:       { name: '광장 (주민 집결지)', pos: [0, -5],    r: 1.6 },
+  home:        room('home'),
+  underground: room('underground'),
+  upstairs:    room('upstairs'),
+  plaza:       { name: '광장 (주민 집결지)', pos: [0, -5], r: 1.6 },
 };
 
 // Correct places and actions follow 국민안전24 민방공경보 행동요령.
@@ -64,7 +69,7 @@ export const STAGES = [
   },
   {
     id: 'air-raid', name: '공습경보',
-    spawn: [1.5, 21.6],
+    spawn: ROOMS.home.inside.arrive,          // the 경계경보 ended at home
     alert: { siren: true,
              sms: '[행정안전부] 오늘 {time} {region}에 공습경보 발령. 국민 여러분께서는 가까운 지하 대피소로 즉시 대피하시기 바랍니다. 엘리베이터 대신 계단 이용.',
              broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 공습경보를 발령합니다.',
@@ -85,7 +90,7 @@ export const STAGES = [
   },
   {
     id: 'cbr', name: '화생방경보',
-    spawn: [-29.6, 0],
+    spawn: ROOMS.underground.inside.arrive,   // in the shelter after the 공습경보
     alert: { siren: false,
              sms: '[행정안전부] 오늘 {time} {region}에 화생방경보 발령. 방독면을 착용하고 지하에서 나와 높은 층 실내로 대피, 문과 창문을 닫으시기 바랍니다.',
              broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 화생방경보를 발령합니다.',
@@ -104,7 +109,7 @@ export const STAGES = [
   },
   {
     id: 'all-clear', name: '경보해제',
-    spawn: [29.6, 0],
+    spawn: ROOMS.upstairs.inside.arrive,      // upstairs after the 화생방경보
     alert: { siren: false,
              sms: '[행정안전부] 오늘 {time} {region}에 발령된 {prev} 해제. 방송을 계속 들으시며 피해 복구와 구조 활동에 협조해 주시기 바랍니다.',
              broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 {prev}를 해제합니다.',
@@ -157,7 +162,10 @@ export class StageMachine {
   placesAt(pos) {
     const ids = new Set();
     for (const [id, p] of Object.entries(this.places)) {
-      if (Math.hypot(pos.x - p.pos[0], pos.z - p.pos[1]) <= p.r) ids.add(id);
+      const r = p.room;
+      const at = r ? Math.abs(pos.x - r.center[0]) <= r.size[0] / 2 && Math.abs(pos.z - r.center[1]) <= r.size[1] / 2
+                   : Math.hypot(pos.x - p.pos[0], pos.z - p.pos[1]) <= p.r;
+      if (at) ids.add(id);
     }
     return ids;
   }

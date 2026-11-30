@@ -1992,6 +1992,26 @@
    "scale": 0.6
   },
   {
+   "model": "subway/subway_entrance_small.glb",
+   "pos": [
+    -30.0,
+    0.0,
+    0
+   ],
+   "rotY": 0,
+   "scale": 0.45
+  },
+  {
+   "model": "kenney-furniture-kit/doorway.glb",
+   "pos": [
+    32.2,
+    0.0,
+    -0.55
+   ],
+   "rotY": -90,
+   "scale": 2.2
+  },
+  {
    "model": "car-kit/police.glb",
    "pos": [
     -10,

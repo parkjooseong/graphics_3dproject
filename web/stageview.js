@@ -1,5 +1,5 @@
 // What the player sees of the stage machine (stages.js):
-//   - a glowing ring and a name label at every place (placeholder for shelter entrances)
+//   - a glowing ring and a name label at every entrance (shelters) or open-air place (plaza)
 //   - a top banner with the current alert, stage progress and the countdown
 //   - a one-line message for clear / fail, and the survival ending
 // All places look the same, so the markers never give the answer away
@@ -29,7 +29,8 @@ export class PlaceMarkers {
     this.byId = {};
     for (const [id, p] of Object.entries(places)) {
       const m = new THREE.Group();
-      m.position.set(p.pos[0], 0, p.pos[1]);
+      const [x, z] = p.marker ?? p.pos;          // a shelter's ring sits at its entrance
+      m.position.set(x, 0, z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(p.r - 0.18, p.r, 40),
         new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.9, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
@@ -106,7 +107,7 @@ export class StageHud {
   showEnding(records) {
     this.root.hidden = true;
     this.hideMsg();
-    const rows = records.map((r, i) => `<tr><td>${r.name}</td><td>${r.time.toFixed(1)}초</td>` +
+    const rows = records.map((r, i) => `<tr><td>${r.name}</td><td>${r.time === null ? '-' : r.time.toFixed(1) + '초'}</td>` +
       `<td>${r.fails.length}회</td><td>${this.m.stages[i].summary.split(': ')[1]}</td></tr>`).join('');
     this.end.querySelector('tbody').innerHTML = rows;
     this.end.hidden = false;
