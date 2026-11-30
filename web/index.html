@@ -20,6 +20,12 @@
   #stage .timer { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
   #stage .timer.low { color: #ff6b6b; }
   #stage .sms { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+  #stage .todo { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 6px; font-size: 13px; }
+  #stage .todo[hidden] { display: none; }
+  #stage .todo .ok { color: #8be0a8; }
+  #stage .todo .ok::before { content: '\2713 '; }
+  #stage .todo .left { opacity: 0.85; }
+  #stage .todo.need .left { color: #ffd35c; font-weight: 700; opacity: 1; }
   #stage .steps { display: flex; justify-content: center; gap: 6px; margin-top: 6px; font-size: 12px; }
   #stage .steps span { padding: 1px 8px; border-radius: 9px; background: rgba(255, 255, 255, 0.12); }
   #stage .steps span.now { background: #ffd35c; color: #1b2430; font-weight: 700; }
@@ -92,7 +98,7 @@
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }   /* first in <body>: the HUD stays on top */
   #place-note { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 4; padding: 10px 22px;
                 border-radius: 10px; background: rgba(8, 10, 14, 0.7); color: #fff; font-size: 20px; font-weight: 600;
-                pointer-events: none; white-space: nowrap; }
+                pointer-events: none; width: max-content; max-width: min(760px, 80vw); text-align: center; word-break: keep-all; }
   #place-note[hidden] { display: none; }
   #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
           justify-content: center; gap: 14px; background: rgba(10, 16, 24, 0.86); color: #fff; text-align: center; cursor: pointer; }
@@ -117,7 +123,7 @@
 <!-- developer help and fps: hidden for players, shown with ?debug=1 or the ` key -->
 <div id="hud" hidden>
   WASD / arrow keys move, Shift sprint, E wave, Enter 타이머 바로 시작 / skip message<br>
-  Click: select or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
+  Click: use an object (walks up to it) or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
   Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임 끄기/켜기<br>
   B colliders, M mute, F12 screenshot, ` this panel<br>
   selected: <b id="selected">-</b> &nbsp; <span id="fps"></span>
@@ -125,6 +131,7 @@
 <div id="stage" hidden>
   <div class="row"><span class="name"></span><span class="timer"></span></div>
   <div class="sms"></div>
+  <div class="todo" hidden></div>
   <div class="steps"></div>
 </div>
 <div id="stage-msg" hidden></div>
