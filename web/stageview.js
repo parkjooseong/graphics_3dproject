@@ -3,7 +3,7 @@
 //   - a top banner with the current alert, stage progress and the countdown, and the actions done so far
 //   - a one-line message for clear / fail, and the survival ending
 // All places look the same, so the markers never give the answer away
-// (guide mode will highlight the target in a later step).
+// (guide mode turns the target's ring gold and lists every action: guide.js).
 import * as THREE from 'three';
 import { ACTIONS } from './stages.js';
 
@@ -50,10 +50,20 @@ export class PlaceMarkers {
     scene.add(this.group);
     this.t = 0;
   }
+  // guide mode: the target place glows gold (null = all the same again)
+  highlight(id) {
+    if (id === this.lit) return;
+    this.lit = id;
+    for (const [k, m] of Object.entries(this.byId)) {
+      const c = k === id ? 0xffc83d : 0x4fc3ff;
+      m.ring.material.color.set(c);
+      m.wall.material.color.set(c);
+    }
+  }
   update(dt) {           // slow pulse so the places catch the eye
     this.t += dt;
     const k = 0.1 + 0.06 * Math.sin(this.t * 3);
-    for (const m of Object.values(this.byId)) m.wall.material.opacity = k;
+    for (const [id, m] of Object.entries(this.byId)) m.wall.material.opacity = id === this.lit ? 2.2 * k : k;
   }
 }
 
@@ -66,6 +76,8 @@ export class StageHud {
     this.steps = this.root.querySelector('.steps');
     this.sms = this.root.querySelector('.sms');
     this.todo = this.root.querySelector('.todo');
+    this.hint = this.root.querySelector('.guide');
+    this.guide = false;          // guide mode (guide.js): list every action and show the stage's guide line
     this.msg = document.getElementById('stage-msg');
     this.end = document.getElementById('ending');
     this.steps.innerHTML = machine.stages.map((s) => `<span>${s.name.replace('경보', '')}</span>`).join('');
@@ -91,12 +103,26 @@ export class StageHud {
       el.className = this.m.records[i].cleared ? 'done' : i === this.m.index ? 'now' : '';
     });
   }
+  setGuide(on) {
+    this.guide = on;
+    if (this.m.state !== 'idle') this.drawTodo();
+  }
   // actions done (with a check) and how many are left; the names of the missing ones stay hidden,
-  // the 문자 and the broadcast say what to do (guide mode will list them)
+  // the 문자 and the broadcast say what to do. Guide mode lists them all, and the stage's guide line
   drawTodo() {
     const s = this.m.stage, done = s.actions.filter((a) => this.m.done.has(a));
     const left = s.actions.length - done.length;
+    const span = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent });
+    this.hint.hidden = !this.guide;
+    this.hint.textContent = s.guide;
+    this.root.classList.toggle('guided', this.guide);
     this.todo.hidden = !s.actions.length;
+    if (this.guide) {
+      const next = s.actions.find((a) => !this.m.done.has(a));
+      this.todo.replaceChildren(...s.actions.map((a) => span(this.m.done.has(a) ? 'ok' : a === next ? 'todo-item next' : 'todo-item', ACTIONS[a])));
+      this.todo.classList.remove('need');
+      return;
+    }
     this.todo.replaceChildren(...done.map((a) => Object.assign(document.createElement('span'), { className: 'ok', textContent: ACTIONS[a] })),
       Object.assign(document.createElement('span'), { className: 'left',
         textContent: left ? `${this.m.arrived ? '도착! ' : ''}남은 행동 ${left}가지` : '행동 완료' }));

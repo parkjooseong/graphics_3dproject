@@ -15,9 +15,10 @@ import { AlertDelivery } from './alerts.js';
 import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
 import { floorHeight } from './layout.js';
 import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
+import { Guide } from './guide.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -206,6 +207,12 @@ function teleport([x, z], note = '') {
   if (note !== null) doors.flash(note);       // a (re)started stage fades in from black
 }
 stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts again from its alert
+// guide mode (G or the button): a path to the next thing to do and the full list of actions (guide.js).
+// Off by default: normal play gives only the 문자, the broadcast and the number of actions left
+const guide = new Guide(scene, stages, actions, colliders, markers);
+guide.onChange((on) => stageHud.setGuide(on));
+if (params.get('guide')) guide.toggle(true);
+if (params.get('guide')) window.guideForTest = guide;
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
@@ -286,6 +293,7 @@ const down = (...codes) => codes.some((c) => keys.has(c));
 addEventListener('keydown', (e) => {
   if (ARROWS.has(e.code)) e.preventDefault();            // arrow keys move the player, not the page
   keys.add(e.code);
+  if (e.code === 'KeyG' && !e.repeat) guide.toggle();
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'Backquote' && !e.repeat) hud.hidden = !hud.hidden;   // developer panel
   if (e.code === 'KeyE' && !e.repeat) player.wave();
@@ -402,6 +410,7 @@ function step(dt) {
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
   stages.update(dt, player.pos);
   markers.update(dt);
+  guide.update(dt, player.pos, doors.locked);
   actions.update(dt);
   stageHud.update();
 }
