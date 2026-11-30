@@ -1,0 +1,205 @@
+// Alert stages and the state machine that runs them in order.
+//   경계 -> 공습 -> 화생방 -> 해제 -> survival ending
+// Each stage has a time limit. Entering the target place clears it (later: also the
+// required actions). Timing out or entering a wrong place fails it: the right answer
+// and the reason are shown in one line, then the same stage starts again from its alert.
+//
+// The machine knows nothing about three.js or the DOM. Other parts (HUD, alert
+// delivery, guide mode, quiz) listen to its events:
+//   alert(stage, attempt)        a stage starts (first time or after a failure)
+//   clear(stage, record)         target reached and every action done
+//   fail(stage, info)            info = { kind: 'timeout' | 'wrong', place, title, line }
+//                                (title = what went wrong, line = the answer and its reason)
+//   restart(stage)               the failed stage starts again (player goes back to stage.spawn)
+//   ending(records)              all stages cleared
+//   arrive(stage, place)         player entered the target place (actions may still be missing)
+//   action(stage, id)            a required action was done
+
+export const TIME_LIMIT = 60;       // seconds per stage
+export const CLEAR_PAUSE = 3;       // seconds the success line stays before the next alert
+export const FAIL_PAUSE = 5;        // seconds the answer line stays before the restart
+
+// Placeholder places in the starter town (x, z on the ground, radius in m).
+// Shelter interiors replace these trigger zones in a later step.
+export const PLACES = {
+  home:        { name: '집',               pos: [1.5, 21.6],  r: 1.6 },
+  underground: { name: '지하 대피소',      pos: [-29.6, 0],   r: 1.6 },
+  upstairs:    { name: '상가 건물 위층',   pos: [29.6, 0],    r: 1.6 },
+  plaza:       { name: '광장 (주민 집결지)', pos: [0, -5],    r: 1.6 },
+};
+
+// Correct places and actions follow 국민안전24 민방공경보 행동요령.
+export const STAGES = [
+  {
+    id: 'alert', name: '경계경보',
+    spawn: [0, 6],
+    alert: { siren: false,
+             sms: '[경계경보] 적의 공격이 예상됩니다. 방송을 들으며 대피 준비를 하십시오.' },
+    target: 'home',
+    wrong: [],
+    actions: [],          // later: 'radio', 'gas-valve', 'gear-check'
+    guide: '집으로 가서 방송을 듣고, 가스 밸브를 잠그고, 보호장비를 점검하세요.',
+    summary: '경계경보: 집에서 방송 청취, 가스 밸브 잠금, 보호장비 점검',
+    answer: '정답: 집(실내). 방송을 들으며 가스 밸브를 잠그고 보호장비를 점검합니다.',
+  },
+  {
+    id: 'air-raid', name: '공습경보',
+    spawn: [1.5, 21.6],
+    alert: { siren: true,
+             sms: '[공습경보] 적의 공격이 시작되었습니다. 가까운 지하 대피소로 대피하십시오.' },
+    target: 'underground',
+    wrong: [
+      { place: 'home', why: '지상 주택은 공습을 막지 못합니다.' },
+      { place: 'upstairs', why: '공습 때 지상 건물 위층은 가장 위험합니다.' },
+    ],
+    actions: [],          // later: 'survival-bag', 'stairs'
+    guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하세요.',
+    summary: '공습경보: 생존가방을 챙겨 지하시설로 대피, 계단 이용',
+    answer: '정답: 지하 대피소. 생존가방을 챙겨 계단으로 가까운 지하시설에 대피합니다.',
+  },
+  {
+    id: 'cbr', name: '화생방경보',
+    spawn: [-29.6, 0],
+    alert: { siren: false,
+             sms: '[화생방경보] 화학 공격이 확인되었습니다. 방독면을 쓰고 높은 층 실내로 이동하십시오.' },
+    target: 'upstairs',
+    wrong: [
+      { place: 'underground', why: '화학 가스는 공기보다 무거워 지하에 고입니다.' },
+    ],
+    actions: [],          // later: 'gas-mask', 'close-windows', 'ventilation-off'
+    guide: '방독면을 쓰고 지하에서 나와 상가 건물 위층 실내로 가세요. 도착하면 문과 창문을 닫으세요.',
+    summary: '화생방경보: 방독면 착용, 지하에서 나와 높은 층 실내로, 문·창문 닫기',
+    answer: '정답: 상가 건물 위층. 화학 공격이 확인되면 지하에서 나와 높은 층 실내로 갑니다.',
+  },
+  {
+    id: 'all-clear', name: '경보해제',
+    spawn: [29.6, 0],
+    alert: { siren: false,
+             sms: '[경보해제] 경보가 해제되었습니다. 방송 지시에 따라 복구에 협조하십시오.' },
+    target: 'plaza',
+    wrong: [],
+    actions: [],          // later: 'radio'
+    guide: '방송을 계속 들으며 광장 집결지로 가서 복구와 구조에 협조하세요.',
+    summary: '경보해제: 방송 지시에 따라 복구와 구조에 협조',
+    answer: '정답: 광장 집결지. 해제 뒤에도 방송을 들으며 복구와 구조에 협조합니다.',
+  },
+];
+
+// 은/는 after a Korean word, by whether its last syllable ends in a consonant
+const topic = (word) => {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return word + (c >= 0 && c < 11172 && c % 28 ? '은' : '는');
+};
+
+export class StageMachine {
+  constructor(stages = STAGES, places = PLACES, { timeLimit = TIME_LIMIT } = {}) {
+    this.stages = stages;
+    this.places = places;
+    this.timeLimit = timeLimit;
+    this.listeners = {};
+    this.state = 'idle';        // idle | running | cleared | failed | ending
+    this.index = 0;
+    this.timeLeft = timeLimit;
+    this.pause = 0;             // seconds left on the clear / fail line
+    this.inside = new Set();    // places the player is in now (to find "enter" moments)
+    this.reset();
+  }
+
+  reset() {   // forget every result (play again from the start)
+    this.state = 'idle';
+    this.records = this.stages.map((s) => ({ id: s.id, name: s.name, fails: [], time: null, cleared: false }));
+  }
+
+  get stage() { return this.stages[this.index]; }
+
+  on(event, fn) { (this.listeners[event] ??= []).push(fn); return this; }
+  emit(event, ...args) { for (const fn of this.listeners[event] ?? []) fn(...args); }
+
+  placesAt(pos) {
+    const ids = new Set();
+    for (const [id, p] of Object.entries(this.places)) {
+      if (Math.hypot(pos.x - p.pos[0], pos.z - p.pos[1]) <= p.r) ids.add(id);
+    }
+    return ids;
+  }
+
+  // start (or restart) stage i; pos = where the player is, so a place the player
+  // already stands in does not count as "entered"
+  start(i = 0, pos = null) {
+    this.index = i;
+    this.state = 'running';
+    this.timeLeft = this.timeLimit;
+    this.arrived = false;
+    this.done = new Set();
+    this.inside = pos ? this.placesAt(pos) : new Set();
+    this.emit('alert', this.stage, this.records[i].fails.length + 1);
+  }
+
+  // a later step (interactions) reports actions like 'gas-mask' here
+  completeAction(id) {
+    if (this.state !== 'running' || !this.stage.actions.includes(id) || this.done.has(id)) return;
+    this.done.add(id);
+    this.emit('action', this.stage, id);
+    this.checkClear();
+  }
+
+  update(dt, pos) {
+    if (this.state === 'running') {
+      this.timeLeft -= dt;
+      const now = this.placesAt(pos);
+      for (const id of now) if (!this.inside.has(id)) this.enter(id);
+      this.inside = now;
+      if (this.state === 'running' && this.timeLeft <= 0) {
+        this.timeLeft = 0;
+        this.fail({ kind: 'timeout', place: null, title: '시간 초과!', line: this.stage.answer });
+      }
+    } else if (this.state === 'cleared' || this.state === 'failed') {
+      this.pause -= dt;
+      if (this.pause <= 0) this.next(pos);
+    }
+  }
+
+  enter(id) {
+    const s = this.stage;
+    if (id === s.target) {
+      if (!this.arrived) { this.arrived = true; this.emit('arrive', s, id); }
+      this.checkClear();
+      return;
+    }
+    const w = s.wrong.find((x) => x.place === id);
+    if (w) this.fail({ kind: 'wrong', place: id, title: `${topic(this.places[id].name)} 틀린 장소입니다. ${w.why}`, line: s.answer });
+  }
+
+  checkClear() {
+    const s = this.stage;
+    if (!this.arrived || !s.actions.every((a) => this.done.has(a))) return;
+    const rec = this.records[this.index];
+    rec.cleared = true;
+    rec.time = this.timeLimit - this.timeLeft;
+    this.state = 'cleared';
+    this.pause = CLEAR_PAUSE;
+    this.emit('clear', s, rec);
+  }
+
+  fail(info) {
+    this.records[this.index].fails.push({ kind: info.kind, place: info.place, at: this.timeLimit - this.timeLeft });
+    this.state = 'failed';
+    this.pause = FAIL_PAUSE;
+    this.emit('fail', this.stage, info);
+  }
+
+  // skip the rest of the clear / fail line (Enter key)
+  skip() { if (this.state === 'cleared' || this.state === 'failed') this.pause = 0; }
+
+  next(pos) {
+    if (this.state === 'failed') {
+      this.emit('restart', this.stage);
+      this.start(this.index, { x: this.stage.spawn[0], z: this.stage.spawn[1] });
+    } else if (this.index + 1 < this.stages.length) {
+      this.start(this.index + 1, pos);
+    } else {
+      this.state = 'ending';
+      this.emit('ending', this.records);
+    }
+  }
+}
