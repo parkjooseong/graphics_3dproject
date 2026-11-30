@@ -218,14 +218,14 @@ class Broadcast {
     const estimate = 0.4 + line.length * READ_RATE;
     const clip = this.clips.get(line);
     return new Promise((done) => {
-      let finished = false;
+      let finished = false, timer = 0;
       const end = () => { if (!finished) { finished = true; clearTimeout(timer); done(); } };
       if (clip && !this.muted && this.audio.running && token === this.token) {
         this.clipH = this.audio.loudspeaker(clip);
-        const timer = setTimeout(end, (clip.duration + 0.25) * 1000);   // short breath between sentences
+        timer = setTimeout(end, (clip.duration + 0.1) * 1000);   // the files already end in a short pause
         return;
       }
-      const timer = setTimeout(end, (this.hasVoice && !this.muted ? estimate * 2 + 3 : estimate) * 1000);
+      timer = setTimeout(end, (this.hasVoice && !this.muted ? estimate * 2 + 3 : estimate) * 1000);
       if (!this.hasVoice || this.muted || token !== this.token) return;
       const u = new SpeechSynthesisUtterance(line);
       u.voice = this.voice;
@@ -328,7 +328,7 @@ export class AlertDelivery {
     this.phone.show(fill(a.sms, v));
     if (this.audio.running) this.toneH = this.audio.phoneTone();
     this.note('phone');
-    await this.wait(3.0, token);                          // let the first long tone be heard
+    await this.wait(2.0, token);                          // let the first long tone be heard
     if (token !== this.voice.token) return;
     if (this.toneH) this.toneH.gain.gain.setTargetAtTime(0.06, this.audio.ctx.currentTime, 0.2);   // keep ringing under the voice
     // 2. 민방위 경보 방송, with the siren between the announcement and its repeat (공습·핵)

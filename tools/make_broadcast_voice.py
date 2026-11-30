@@ -38,7 +38,7 @@ async def main():
     for line in data['lines']:              # the game loads only lines marked as recorded
         line['recorded'] = (HERE / line['file']).exists()
     data['voice'], data['rate'] = voice, rate
-    (HERE / 'lines.json').write_text(json.dumps(data, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    (HERE / 'lines.json').write_text(json.dumps(data, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     print(f'done: {voice} {rate}')
 
 
