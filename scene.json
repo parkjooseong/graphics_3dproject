@@ -37,20 +37,6 @@
   ],
   "rotY": 0
  },
- "dog": {
-  "model": "cube-pets/animal-dog.glb",
-  "pos": [
-   10,
-   0,
-   -6
-  ],
-  "home": [
-   10,
-   0,
-   -6
-  ],
-  "wanderRadius": 4
- },
  "props": [
   {
    "model": "city-kit-roads/road-straight.glb",
