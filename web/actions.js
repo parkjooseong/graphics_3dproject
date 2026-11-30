@@ -200,6 +200,7 @@ export class Interactions {
     const inner = mesh(new THREE.BoxGeometry(0.9, 1.0, 0.02), dark, [0, 0.95, 0.18]);
     const sign = plate('방독면', 0.8, 0.22, { bg: '#ffffff', fg: '#c62f2f', px: 150 });
     sign.position.set(0, 1.62 - 0.17, 0.185);
+    sign.userData.sign = { title: '방독면 보관함', text: '화생방경보 때 이곳의 방독면을 꺼내 씁니다.' };
     cab.add(box, inner, sign);
     const masks = [-0.27, 0, 0.27].map((dx) => {
       const mk = gasMask();
