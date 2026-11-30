@@ -94,6 +94,8 @@
   #gate[hidden] { display: none; }
   #gate h1 { margin: 0; font-size: 36px; color: #ffd35c; }
   #gate p { margin: 0; font-size: 16px; line-height: 1.6; opacity: 0.92; }
+  #gate .keys { font-size: 14px; line-height: 1.7; opacity: 0.8; }
+  #gate .keys b { color: #ffd35c; font-weight: 600; }
   #gate .go { margin-top: 6px; padding: 10px 26px; border-radius: 22px; background: #ffd35c; color: #1b2430; font-weight: 700; }
 </style>
 <script type="importmap">
@@ -106,11 +108,12 @@
 </script>
 </head>
 <body>
-<div id="hud">
+<!-- developer help and fps: hidden for players, shown with ?debug=1 or the ` key -->
+<div id="hud" hidden>
   WASD / arrow keys move, Shift sprint, E wave, Enter 타이머 바로 시작 / skip message<br>
   Click: select or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
   Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임 끄기/켜기<br>
-  B colliders, M mute, F12 screenshot<br>
+  B colliders, M mute, F12 screenshot, ` this panel<br>
   selected: <b id="selected">-</b> &nbsp; <span id="fps"></span>
 </div>
 <div id="stage" hidden>
@@ -149,6 +152,8 @@
 <div id="gate" hidden>
   <h1>경보가 바뀌었다</h1>
   <p>경보는 휴대폰 위급재난문자, 사이렌, 민방위 경보 방송으로 전달됩니다.<br>소리를 켜 주세요. 모든 소리는 화면 자막으로도 나옵니다.</p>
+  <div class="keys"><b>이동</b> WASD / 방향키 · <b>달리기</b> Shift · <b>클릭</b> 그곳으로 걷기 · <b>드래그</b> 시점 돌리기 · <b>휠</b> 확대<br>
+    <b>Space</b> 문자 확인 · <b>M</b> 소리 끄기</div>
   <div class="go">클릭하거나 아무 키나 눌러 시작</div>
 </div>
 <div id="ending" hidden>
@@ -160,6 +165,7 @@
   // show loading errors on screen (for example when the page was opened as file://)
   const showError = (msg) => {
     const hud = document.getElementById('hud');
+    hud.hidden = false;
     hud.innerHTML += `<br><b style="color:#ff8a80">Error:</b> ${msg}`;
   };
   addEventListener('error', (e) => showError(e.message));
