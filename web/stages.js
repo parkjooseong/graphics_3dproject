@@ -29,12 +29,24 @@ export const PLACES = {
 };
 
 // Correct places and actions follow 국민안전24 민방공경보 행동요령.
+// alert = how the stage reaches the player (alerts.js):
+//   sms        위급재난문자 text, real style "[행정안전부] 오늘 14:05 ○○지역에 경계경보 발령. ..."
+//   broadcast  민방위 경보 방송, one sentence per line, in the order of the official 방송문안
+//   siren      공습 (and later 핵): 파상음 1분 between `broadcast` and `after`
+//   repeat     broadcast once more from the start (경보해제)
+//   {time} {hm} {region} {prev} are filled in when the alert goes out
 export const STAGES = [
   {
     id: 'alert', name: '경계경보',
     spawn: [0, 6],
-    alert: { siren: false,
-             sms: '[경계경보] 적의 공격이 예상됩니다. 방송을 들으며 대피 준비를 하십시오.' },
+    alert: {siren: false,
+             sms: '[행정안전부] 오늘 {time} {region}에 경계경보 발령. 국민 여러분께서는 대피할 준비를 하시고 어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.',
+             broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 경계경보를 발령합니다.',
+               '현재 시각 {hm}, {region}에 적의 항공기 공격이 예상되므로 경계경보를 발령합니다.',
+               '이 방송은 실제상황입니다.',
+               '다시 알려드립니다. {region}에 실제 경계경보를 발령합니다.',
+               '국민 여러분께서는 방송을 계속 들으시면서 가스 밸브를 잠그고, 방독면 등 보호장비를 점검하시기 바랍니다.',
+               '어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
     target: 'home',
     wrong: [],
     actions: [],          // later: 'radio', 'gas-valve', 'gear-check'
@@ -46,7 +58,13 @@ export const STAGES = [
     id: 'air-raid', name: '공습경보',
     spawn: [1.5, 21.6],
     alert: { siren: true,
-             sms: '[공습경보] 적의 공격이 시작되었습니다. 가까운 지하 대피소로 대피하십시오.' },
+             sms: '[행정안전부] 오늘 {time} {region}에 공습경보 발령. 국민 여러분께서는 가까운 지하 대피소로 즉시 대피하시기 바랍니다. 엘리베이터 대신 계단 이용.',
+             broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 공습경보를 발령합니다.',
+               '현재 시각 {hm}, {region}에 적의 항공기 공격이 시작되었으므로 공습경보를 발령합니다.'],
+             // after the siren (파상음 1분), as in the official order
+             after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 공습경보를 발령합니다.',
+               '국민 여러분께서는 생존가방을 챙겨 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
+               '엘리베이터 대신 계단을 이용하시고, 대피한 뒤에도 방송을 계속 들으시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
     target: 'underground',
     wrong: [
       { place: 'home', why: '지상 주택은 공습을 막지 못합니다.' },
@@ -61,7 +79,14 @@ export const STAGES = [
     id: 'cbr', name: '화생방경보',
     spawn: [-29.6, 0],
     alert: { siren: false,
-             sms: '[화생방경보] 화학 공격이 확인되었습니다. 방독면을 쓰고 높은 층 실내로 이동하십시오.' },
+             sms: '[행정안전부] 오늘 {time} {region}에 화생방경보 발령. 방독면을 착용하고 지하에서 나와 높은 층 실내로 대피, 문과 창문을 닫으시기 바랍니다.',
+             broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 화생방경보를 발령합니다.',
+               '현재 시각 {hm}, {region}에 적의 화학 공격이 확인되었으므로 화생방경보를 발령합니다.',
+               '이 방송은 실제상황입니다.',
+               '다시 알려드립니다. {region}에 실제 화생방경보를 발령합니다.',
+               '국민 여러분께서는 즉시 방독면을 착용하시고, 비옷이나 담요로 피부를 가리시기 바랍니다.',
+               '지하에 계신 분은 밖으로 나와 오염되지 않은 높은 층 실내로 이동하시고, 문과 창문을 닫고 환기장치를 끄시기 바랍니다.',
+               '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
     target: 'upstairs',
     wrong: [
       { place: 'underground', why: '화학 가스는 공기보다 무거워 지하에 고입니다.' },
@@ -75,7 +100,12 @@ export const STAGES = [
     id: 'all-clear', name: '경보해제',
     spawn: [29.6, 0],
     alert: { siren: false,
-             sms: '[경보해제] 경보가 해제되었습니다. 방송 지시에 따라 복구에 협조하십시오.' },
+             sms: '[행정안전부] 오늘 {time} {region}에 발령된 {prev} 해제. 방송을 계속 들으시며 피해 복구와 구조 활동에 협조해 주시기 바랍니다.',
+             broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 {prev}를 해제합니다.',
+               '현재 시각 {hm}, {region}에 발령된 {prev}를 해제합니다.',
+               '국민 여러분께서는 일상생활로 복귀하시기 바랍니다.',
+               '다만 방송을 계속 들으시면서 피해 복구와 구조 활동에 협조해 주시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
+             repeat: true },     // 지역 방송문안: 해제 방송은 처음부터 1회 더
     target: 'plaza',
     wrong: [],
     actions: [],          // later: 'radio'
