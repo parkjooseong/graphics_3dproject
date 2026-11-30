@@ -1,0 +1,122 @@
+{
+ "_comment": "Sentences of the 민방위 경보 방송 (made by tools/broadcast_lines.mjs). The game plays file for text; lines without a file use the browser voice.",
+ "voice": "ko-KR-InJoonNeural",
+ "rate": "+25%",
+ "lines": [
+  {
+   "file": "line_01.mp3",
+   "text": "국민 여러분!",
+   "recorded": true
+  },
+  {
+   "file": "line_02.mp3",
+   "text": "여기는 중앙민방위경보통제소입니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_03.mp3",
+   "text": "실제 경계경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_04.mp3",
+   "text": "한빛시 지역에 적의 항공기 공격이 예상되므로 경계경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_05.mp3",
+   "text": "국민 여러분께서는 집에서 방송을 들으시면서 가스 밸브를 잠그고, 방독면 등 보호장비를 점검하시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_06.mp3",
+   "text": "이 방송은 실제상황입니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_07.mp3",
+   "text": "다시 알려드립니다. 한빛시 지역에 실제 경계경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_08.mp3",
+   "text": "어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_09.mp3",
+   "text": "이상 중앙민방위경보통제소에서 알려드렸습니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_10.mp3",
+   "text": "실제 공습경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_11.mp3",
+   "text": "한빛시 지역에 적의 항공기 공격이 시작되었으므로 공습경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_12.mp3",
+   "text": "다시 알려드립니다. 한빛시 지역에 실제 공습경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_13.mp3",
+   "text": "국민 여러분께서는 생존가방을 챙겨 가까운 지하 대피소로 즉시 대피하시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_14.mp3",
+   "text": "엘리베이터 대신 계단을 이용하시고, 대피한 뒤에도 방송을 계속 들으시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_15.mp3",
+   "text": "실제 화생방경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_16.mp3",
+   "text": "한빛시 지역에 적의 화학 공격이 확인되었으므로 화생방경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_17.mp3",
+   "text": "즉시 방독면을 착용하시고, 지하에 계신 분은 밖으로 나와 높은 층 실내로 이동하시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_18.mp3",
+   "text": "다시 알려드립니다. 한빛시 지역에 실제 화생방경보를 발령합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_19.mp3",
+   "text": "비옷이나 담요로 피부를 가리시고, 문과 창문을 닫고 환기장치를 끄시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_20.mp3",
+   "text": "실제 화생방경보를 해제합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_21.mp3",
+   "text": "한빛시 지역에 발령된 화생방경보를 해제합니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_22.mp3",
+   "text": "국민 여러분께서는 방송을 계속 들으시면서 피해 복구와 구조 활동에 협조해 주시기 바랍니다.",
+   "recorded": true
+  },
+  {
+   "file": "line_23.mp3",
+   "text": "국민 여러분께서는 일상생활로 복귀하시기 바랍니다.",
+   "recorded": true
+  }
+ ]
+}

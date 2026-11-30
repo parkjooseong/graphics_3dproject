@@ -2,7 +2,9 @@
 //   1. 위급재난문자 on the phone   - popup like the Galaxy / iPhone wireless emergency alert,
 //                                  with the 853 Hz + 960 Hz attention tone (CMAS/WEA pattern)
 //   2. 경보 사이렌 (공습·핵 only)   - 파상음 1분: rises for 5 s, falls for 3 s, repeated for one minute
-//   3. 민방위 경보 방송             - spoken with speechSynthesis (ko-KR) and always shown as captions
+//   3. 민방위 경보 방송             - pre-recorded neural TTS lines (assets/sounds/broadcast) played through a
+//                                  loudspeaker filter; speechSynthesis (ko-KR) for lines without a file;
+//                                  always shown as captions. The stage timer starts after the key lines.
 // References (checked 2026-11-30):
 //   - 민방위기본법 시행규칙 [별표 3] 중앙 민방위 경보 방송문안 (law.go.kr): order of the broadcast
 //     ("국민 여러분! 여기는 중앙민방위경보통제소입니다. 실제 ○○경보를 발령합니다." ... "이 방송은
@@ -13,8 +15,10 @@
 //   - 재난문자방송: 민방공 경보 and its 해제 go out as 위급재난문자 (CBS 4370, 60 dB, cannot be
 //     turned off); text style from the real 2023-05-31 문자 "[서울특별시] 오늘 6시 32분 서울지역에
 //     경계경보 발령. 국민 여러분께서는 대피할 준비를 하시고, ..."
-// Every sound is synthesized here (no recorded audio). Every sound also has text on screen,
+// The siren and the phone tone are synthesized here; the voice is generated TTS (no recordings of real broadcasts). Every sound also has text on screen,
 // and the red flashes can be turned off (N key) for players who are sensitive to them.
+
+import { REGION } from './stages.js';
 
 const PHONE_TONE = [853, 960];          // Hz, the two tones of the emergency alert signal
 // one sequence = long 2 s, short 1 s, short 1 s with 0.5 s gaps; phones play it twice
@@ -24,9 +28,6 @@ const SIREN = { lo: 300, hi: 640, up: 5, down: 3, length: 60 };     // 파상음
 const pad = (n) => String(n).padStart(2, '0');
 export function clockText(d = new Date()) {          // 문자: "14:05"
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-export function spokenTime(d = new Date()) {         // 방송: "14시 5분"
-  return `${d.getHours()}시 ${d.getMinutes()}분`;
 }
 const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 
@@ -46,7 +47,7 @@ export class AlertAudio {
     const h = { nodes, gain: nodes.at(-1) };
     this.playing.add(h);
     nodes[0].onended = () => { this.playing.delete(h); nodes.forEach((n) => n.disconnect()); };
-    for (const n of nodes) if (n.stop) n.stop(stopAt);
+    for (const n of nodes) if (n.stop) n.stop(stopAt);   // the source stops a little after the sound ends (echo tail is cut)
     return h;
   }
   stop(h, fade = 0.15) {
@@ -79,6 +80,37 @@ export class AlertAudio {
     });
     env.connect(this.out);
     return this.track([...oscs, env], end);
+  }
+
+  // a recorded broadcast line as heard from an outdoor PA loudspeaker: narrow band (horn speaker),
+  // a little drive, and a late echo from the buildings around
+  loudspeaker(buffer, volume = 0.9) {
+    const c = this.ctx, t0 = c.currentTime + 0.02;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    const hp = c.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 320;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3600;
+    const peak = c.createBiquadFilter();
+    peak.type = 'peaking'; peak.frequency.value = 1800; peak.Q.value = 0.9; peak.gain.value = 5;
+    const drive = c.createWaveShaper();
+    drive.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh(2.2 * (i / 511.5 - 1)) / Math.tanh(2.2));
+    const echo = c.createDelay(1);
+    echo.delayTime.value = 0.23;
+    const fb = c.createGain();
+    fb.gain.value = 0.22;
+    const wet = c.createGain();
+    wet.gain.value = 0.35;
+    const out = c.createGain();
+    out.gain.value = volume;
+    src.connect(hp).connect(lp).connect(peak).connect(drive);
+    drive.connect(out);
+    drive.connect(echo).connect(fb).connect(echo);
+    echo.connect(wet).connect(out);
+    out.connect(this.out);
+    src.start(t0);
+    return this.track([src, hp, lp, peak, drive, echo, fb, wet, out], t0 + buffer.duration + 1.2);
   }
 
   // 경보 사이렌 (파상음): a motor siren spins up, then its pitch rises for 5 s and falls for 3 s.
@@ -137,8 +169,15 @@ export class AlertAudio {
 }
 
 // ------------------------------------------------------------ broadcast voice + captions
+const VOICE_DIR = '../assets/sounds/broadcast/';
+const SPEECH_RATE = 1.12;        // browser voice fallback, a little faster than normal speech
+const READ_RATE = 0.1;           // s per character for captions when nothing is spoken
+
 class Broadcast {
-  constructor(captionEl) {
+  // audio = AlertAudio: recorded lines play through its context with a loudspeaker filter
+  constructor(captionEl, audio) {
+    this.audio = audio;
+    this.clips = new Map();      // sentence -> AudioBuffer (pre-recorded neural TTS, if present)
     this.el = captionEl;
     this.text = captionEl.querySelector('.text');
     this.synth = window.speechSynthesis ?? null;
@@ -158,20 +197,40 @@ class Broadcast {
   }
   get hasVoice() { return !!(this.synth && this.voice); }
 
+  // load the pre-recorded lines listed in lines.json (made by tools/make_broadcast_voice.py);
+  // a sentence without a file falls back to the browser voice
+  async load() {
+    const list = await (await fetch(VOICE_DIR + 'lines.json')).json();
+    await Promise.all(list.lines.filter((l) => l.recorded).map(async ({ text, file }) => {
+      try {
+        const res = await fetch(VOICE_DIR + file);
+        if (!res.ok) return;
+        this.clips.set(text, await this.audio.ctx.decodeAudioData(await res.arrayBuffer()));
+      } catch { /* missing or broken file: use the browser voice for this line */ }
+    }));
+    return this.clips.size;
+  }
+
   // say one sentence; resolves when it is done (or after a reading-time estimate without a voice)
   say(line, token) {
     this.text.textContent = line;
     this.el.hidden = false;
-    const estimate = 0.6 + line.length * 0.13;              // seconds, a calm announcer pace
+    const estimate = 0.4 + line.length * READ_RATE;
+    const clip = this.clips.get(line);
     return new Promise((done) => {
-      let finished = false;
+      let finished = false, timer = 0;
       const end = () => { if (!finished) { finished = true; clearTimeout(timer); done(); } };
-      const timer = setTimeout(end, (this.hasVoice && !this.muted ? estimate * 2 + 3 : estimate) * 1000);
+      if (clip && !this.muted && this.audio.running && token === this.token) {
+        this.clipH = this.audio.loudspeaker(clip);
+        timer = setTimeout(end, (clip.duration + 0.1) * 1000);   // the files already end in a short pause
+        return;
+      }
+      timer = setTimeout(end, (this.hasVoice && !this.muted ? estimate * 2 + 3 : estimate) * 1000);
       if (!this.hasVoice || this.muted || token !== this.token) return;
       const u = new SpeechSynthesisUtterance(line);
       u.voice = this.voice;
       u.lang = 'ko-KR';
-      u.rate = 0.92;
+      u.rate = SPEECH_RATE;
       u.pitch = 0.95;
       u.onend = u.onerror = () => setTimeout(end, 350);     // short breath between sentences
       this.synth.speak(u);
@@ -187,9 +246,10 @@ class Broadcast {
   stop() {
     this.token++;
     this.synth?.cancel();
+    this.audio.stop(this.clipH, 0.05);
     this.el.hidden = true;
   }
-  setMuted(m) { this.muted = m; if (m) this.synth?.cancel(); }
+  setMuted(m) { this.muted = m; if (m) { this.synth?.cancel(); this.audio.stop(this.clipH, 0.05); } }
 }
 
 // ------------------------------------------------------------ the phone (위급재난문자)
@@ -228,12 +288,15 @@ class Phone {
 // ------------------------------------------------------------ everything together
 export class AlertDelivery {
   // sound = Sound (its AudioContext is shared), region = place name in the messages
-  constructor(machine, sound, { region = '한빛시 지역', log = null } = {}) {
+  // holdTimer = the stage countdown waits until the key part of the broadcast is heard
+  constructor(machine, sound, { region = REGION, log = null, holdTimer = true } = {}) {
     this.m = machine;
+    machine.holdOnAlert = holdTimer;
     this.sound = sound;
     this.region = region;
     this.audio = new AlertAudio(sound.listener.context);
-    this.voice = new Broadcast(document.getElementById('caption'));
+    this.voice = new Broadcast(document.getElementById('caption'), this.audio);
+    this.voice.load().then((n) => this.note(`voice-lines:${n}`)).catch(() => this.note('voice-lines:0'));
     this.phone = new Phone(document.getElementById('phone'));
     this.flashEl = document.getElementById('flash');
     this.flashes = true;
@@ -251,7 +314,7 @@ export class AlertDelivery {
   vars(s) {
     const now = new Date();
     const prev = this.m.stages[this.m.index - 1];
-    return { time: clockText(now), hm: spokenTime(now), region: this.region, prev: prev?.name ?? '' };
+    return { time: clockText(now), region: this.region, prev: prev?.name ?? '' };
   }
   smsText(s) { return fill(s.alert.sms, this.vars(s)); }
 
@@ -265,12 +328,14 @@ export class AlertDelivery {
     this.phone.show(fill(a.sms, v));
     if (this.audio.running) this.toneH = this.audio.phoneTone();
     this.note('phone');
-    await this.wait(3.0, token);                          // let the first long tone be heard
+    await this.wait(2.0, token);                          // let the first long tone be heard
     if (token !== this.voice.token) return;
     if (this.toneH) this.toneH.gain.gain.setTargetAtTime(0.06, this.audio.ctx.currentTime, 0.2);   // keep ringing under the voice
     // 2. 민방위 경보 방송, with the siren between the announcement and its repeat (공습·핵)
     this.note('broadcast');
     if (!(await this.voice.run(a.broadcast.map((x) => fill(x, v)), token))) return;
+    this.m.releaseTimer();                               // key lines heard: the 60 s start now
+    this.note('timer');
     if (a.siren) {
       this.note('siren');
       this.sirenOn(true);
@@ -282,7 +347,7 @@ export class AlertDelivery {
       if (token !== this.voice.token) return;
     }
     if (a.after && !(await this.voice.run(a.after.map((x) => fill(x, v)), token))) return;
-    if (a.repeat && !(await this.voice.run(a.broadcast.map((x) => fill(x, v)), token))) return;   // 해제: 1회 더
+    if (a.repeat && !(await this.voice.run([...a.broadcast, ...(a.after ?? [])].map((x) => fill(x, v)), token))) return;   // 해제: 1회 더
     this.note('broadcast-end');
     await this.wait(2, token);
     if (token === this.voice.token) this.voice.el.hidden = true;
