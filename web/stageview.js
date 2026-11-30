@@ -1,0 +1,112 @@
+// What the player sees of the stage machine (stages.js):
+//   - a glowing ring and a name label at every place (placeholder for shelter entrances)
+//   - a top banner with the current alert, stage progress and the countdown
+//   - a one-line message for clear / fail, and the survival ending
+// All places look the same, so the markers never give the answer away
+// (guide mode will highlight the target in a later step).
+import * as THREE from 'three';
+
+function label(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(20, 30, 40, 0.75)';
+  g.beginPath(); g.roundRect(4, 4, 504, 88, 20); g.fill();
+  g.fillStyle = '#fff';
+  g.font = 'bold 48px system-ui, "Malgun Gothic", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  s.scale.set(3.2, 0.6, 1);
+  return s;
+}
+
+export class PlaceMarkers {
+  constructor(scene, places) {
+    this.group = new THREE.Group();
+    this.byId = {};
+    for (const [id, p] of Object.entries(places)) {
+      const m = new THREE.Group();
+      m.position.set(p.pos[0], 0, p.pos[1]);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(p.r - 0.18, p.r, 40),
+        new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.9, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, 1.6, 40, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.14,
+                                      side: THREE.DoubleSide, depthWrite: false }));
+      wall.position.y = 0.8;
+      const tag = label(p.name);
+      tag.position.y = 2.6;
+      m.add(ring, wall, tag);
+      this.group.add(m);
+      this.byId[id] = { group: m, ring, wall };
+    }
+    scene.add(this.group);
+    this.t = 0;
+  }
+  update(dt) {           // slow pulse so the places catch the eye
+    this.t += dt;
+    const k = 0.1 + 0.06 * Math.sin(this.t * 3);
+    for (const m of Object.values(this.byId)) m.wall.material.opacity = k;
+  }
+}
+
+export class StageHud {
+  constructor(machine) {
+    this.m = machine;
+    this.root = document.getElementById('stage');
+    this.title = this.root.querySelector('.name');
+    this.timer = this.root.querySelector('.timer');
+    this.steps = this.root.querySelector('.steps');
+    this.sms = this.root.querySelector('.sms');
+    this.msg = document.getElementById('stage-msg');
+    this.end = document.getElementById('ending');
+    this.steps.innerHTML = machine.stages.map((s) => `<span>${s.name.replace('경보', '')}</span>`).join('');
+
+    machine.on('alert', (s, attempt) => {
+      this.root.hidden = false;
+      this.title.textContent = attempt > 1 ? `${s.name} (다시 ${attempt - 1})` : s.name;
+      this.sms.textContent = s.alert.sms;
+      this.root.classList.toggle('siren', s.alert.siren);
+      this.hideMsg();
+      this.drawSteps();
+    });
+    machine.on('clear', (s, rec) => this.showMsg('ok', `통과! ${rec.time.toFixed(1)}초`, s.summary));
+    machine.on('fail', (s, info) => this.showMsg('bad', info.title, info.line));
+    machine.on('ending', (records) => this.showEnding(records));
+  }
+
+  drawSteps() {
+    [...this.steps.children].forEach((el, i) => {
+      el.className = this.m.records[i].cleared ? 'done' : i === this.m.index ? 'now' : '';
+    });
+  }
+  showMsg(kind, title, text) {
+    this.msg.className = kind;
+    this.msg.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }),
+                             Object.assign(document.createElement('div'), { textContent: text }));
+    this.msg.hidden = false;
+    this.drawSteps();
+  }
+  hideMsg() { this.msg.hidden = true; }
+
+  update() {
+    if (this.m.state === 'idle' || this.m.state === 'ending') return;
+    const t = Math.max(0, this.m.timeLeft);
+    this.timer.textContent = `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
+    this.timer.classList.toggle('low', this.m.state === 'running' && t <= 10);
+  }
+
+  showEnding(records) {
+    this.root.hidden = true;
+    this.hideMsg();
+    const rows = records.map((r, i) => `<tr><td>${r.name}</td><td>${r.time.toFixed(1)}초</td>` +
+      `<td>${r.fails.length}회</td><td>${this.m.stages[i].summary.split(': ')[1]}</td></tr>`).join('');
+    this.end.querySelector('tbody').innerHTML = rows;
+    this.end.hidden = false;
+  }
+  hideEnding() { this.end.hidden = true; }
+}

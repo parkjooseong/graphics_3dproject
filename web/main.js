@@ -9,9 +9,11 @@ import { Animator, Player } from './actors.js';
 import { makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
+import { StageMachine } from './stages.js';
+import { PlaceMarkers, StageHud } from './stageview.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -148,6 +150,28 @@ function select(obj) {
 
 const minimap = new Minimap(scene);
 
+// ------------------------------------------------------------ alert stages (stages.js)
+const stages = new StageMachine();
+const markers = new PlaceMarkers(scene, stages.places);
+const stageHud = new StageHud(stages);
+function teleport([x, z]) {
+  player.pos.set(x, 0, z);
+  walkTarget = null;
+}
+stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts again from its alert
+if (params.get('stagelog')) {                       // test option: record the machine's events
+  stages.log = [];
+  for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
+    stages.on(ev, (s, x) => stages.log.push([Math.round(simT * 100) / 100, ev, ev === 'ending' ? '' : s.id, x?.kind ?? '']));
+  }
+}
+function startStages(i = 0) {
+  stageHud.hideEnding();
+  stages.reset();
+  teleport(stages.stages[i].spawn);
+  stages.start(i, player.pos);
+}
+
 // pick the nearest object under the mouse; if it is the ground, walk there
 function click(mx, my) {
   if (minimap.contains(mx, my)) {             // a click on the minimap: walk there
@@ -205,6 +229,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'KeyE' && !e.repeat) player.wave();
   if (e.code === 'KeyM' && !e.repeat) sound.toggleMute();
+  if (e.code === 'Enter') stages.skip();
+  if (e.code === 'KeyR' && stages.state === 'ending') startStages(0);
   if (e.code === 'F12') {
     e.preventDefault();
     const a = document.createElement('a');
@@ -299,6 +325,9 @@ function step(dt) {
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
+  stages.update(dt, player.pos);
+  markers.update(dt);
+  stageHud.update();
 }
 
 function renderFrame() {
@@ -309,6 +338,7 @@ function renderFrame() {
 const hudFps = document.getElementById('fps');
 const clock = new THREE.Clock();
 let frames = 0, fpsTime = 0;
+startStages(THREE.MathUtils.clamp(Number(params.get('stage') ?? 1), 1, stages.stages.length) - 1);   // ?stage=2 starts at 공습경보
 updateCamera(0);
 
 if (params.get('t')) {
@@ -316,6 +346,7 @@ if (params.get('t')) {
   const n = Math.round(Number(params.get('t')) * 60);
   for (let i = 0; i < n; i++) step(1 / 60);
   renderer.setAnimationLoop(renderFrame);
+  if (stages.log) document.body.dataset.stages = JSON.stringify(stages.log);
   if (sound.log) document.body.dataset.sounds = JSON.stringify(sound.log.map(([t, r]) => [Math.round(t * 100) / 100, r]));
   document.title = 'READY';
 } else {
