@@ -48,7 +48,11 @@ export const STAGES = [
                '국민 여러분께서는 방송을 계속 들으시면서 가스 밸브를 잠그고, 방독면 등 보호장비를 점검하시기 바랍니다.',
                '어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
     target: 'home',
-    wrong: [],
+    wrong: [             // 경계경보 = 공격 전, 대피 준비 단계: 실내에서 방송을 들으며 대비
+      { place: 'underground', why: '아직 공격 전입니다. 지하 대피소는 공습경보 때 갑니다.' },
+      { place: 'upstairs', why: '경계경보 때는 밖을 돌아다니지 말고 집(실내)에서 대비합니다.' },
+      { place: 'plaza', why: '광장 집결은 경보가 해제된 뒤에 합니다.' },
+    ],
     actions: [],          // later: 'radio', 'gas-valve', 'gear-check'
     guide: '집으로 가서 방송을 듣고, 가스 밸브를 잠그고, 보호장비를 점검하세요.',
     summary: '경계경보: 집에서 방송 청취, 가스 밸브 잠금, 보호장비 점검',
@@ -117,7 +121,8 @@ export const STAGES = [
 
 // 은/는 after a Korean word, by whether its last syllable ends in a consonant
 const topic = (word) => {
-  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  const base = word.replace(/\s*\(.*\)$/, '');      // "광장 (주민 집결지)" -> particle follows 광장
+  const c = base.charCodeAt(base.length - 1) - 0xac00;
   return word + (c >= 0 && c < 11172 && c % 28 ? '은' : '는');
 };
 
