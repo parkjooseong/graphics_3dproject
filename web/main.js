@@ -156,7 +156,8 @@ const stages = new StageMachine();
 const markers = new PlaceMarkers(scene, stages.places);
 const stageHud = new StageHud(stages);
 // 위급재난문자 + 사이렌 + 민방위 경보 방송 for every alert (alerts.js)
-const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? [] : null });
+const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? [] : null,
+  holdTimer: !params.get('t') });   // test mode (?t) keeps the old fixed 60 s from the alert
 stageHud.smsText = (s) => alerts.smsText(s);
 if (alerts.log) window.alertsForTest = alerts;
 if (params.get('phone') === 'iphone') alerts.togglePhoneStyle();
