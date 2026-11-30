@@ -123,7 +123,8 @@ export const STAGES = [
 
 // 은/는 after a Korean word, by whether its last syllable ends in a consonant
 const topic = (word) => {
-  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  const base = word.replace(/\s*\(.*\)$/, '');      // "광장 (주민 집결지)" -> particle follows 광장
+  const c = base.charCodeAt(base.length - 1) - 0xac00;
   return word + (c >= 0 && c < 11172 && c % 28 ? '은' : '는');
 };
 
