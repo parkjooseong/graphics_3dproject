@@ -27,13 +27,25 @@ export const ROOMS = {
     enterText: '계단으로 지하 대피소에 내려왔습니다',
     exitText: '계단으로 지상에 올라왔습니다',
   },
+  // the east shops: the town door leads into the ground-floor lobby, where the player picks
+  // the stairs (walk up to the landing) or the elevator to reach the upper floor
+  lobby: {
+    name: '상가 건물 1층',
+    center: [70, 160], size: [12, 10],
+    outside: { at: [31.3, 0], r: 1.1, arrive: [29.2, 0] },        // front door of the east shops
+    inside:  { at: [71, 164.3], r: 0.7, arrive: [71, 163.0] },     // front door on the south wall
+    enterText: '상가 건물 1층입니다. 계단과 엘리베이터 중 하나를 골라 위층으로 가세요',
+    exitText: '건물 밖으로 나왔습니다',
+  },
   upstairs: {
     name: '상가 건물 위층',
     center: [70, 140], size: [10, 8],
-    outside: { at: [31.3, 0], r: 1.1, arrive: [29.2, 0] },        // front door of the east shops
-    inside:  { at: [65.8, 139], r: 0.7, arrive: [67.6, 139] },     // stair landing on the west wall
-    enterText: '계단으로 3층에 올라왔습니다 (엘리베이터는 쓰지 않습니다)',
-    exitText: '계단으로 내려와 건물 밖으로 나왔습니다',
+    outside: { at: [64.95, 156.0], r: 0.6, arrive: [64.95, 157.2] }, // top landing of the lobby stairs
+    inside:  { at: [65.8, 139], r: 0.7, arrive: [67.6, 139] },     // stair door on the west wall
+    enterText: '계단으로 3층에 올라왔습니다',
+    exitText: '1층 계단 위입니다. 계단으로 내려가세요',
+    exitTag: '계단으로 내려가기',
+    entryTag: '3층으로',
   },
 };
 
@@ -43,4 +55,31 @@ export function roomAt(x, z) {
     if (Math.abs(x - r.center[0]) <= r.size[0] / 2 && Math.abs(z - r.center[1]) <= r.size[1] / 2) return id;
   }
   return null;
+}
+
+// The lobby stairs (a Poly Pizza staircase model, interiors.js) run north from the foot at
+// z = 162.5 up to the landing at z = 155.15..157.4, along the west wall. Standing on them lifts the player.
+export const STAIRS = {
+  x: [64.15, 65.75],          // width: west wall to the railing
+  foot: 162.5,                // z of the bottom step
+  top: 157.39,                // z where the top tread (= landing height) starts
+  end: 155.15,                // north end of the landing (the north wall)
+  height: 2.4,                // landing height in m
+};
+
+// The elevator on the lobby's east wall: walking into the ring calls it (interiors.js Doorways)
+export const ELEVATOR = {
+  name: '엘리베이터',
+  at: [74.9, 158], r: 0.7,      // ring in front of the doors
+  wall: [76, 158],              // centre of the doors on the east wall
+  to: 'upstairs',
+  text: '엘리베이터를 타고 3층에 올라왔습니다',
+};
+
+// height of the floor under (x, z): 0 everywhere except on the lobby stairs and landing
+export function floorHeight(x, z) {
+  const s = STAIRS;
+  if (x < s.x[0] - 0.4 || x > s.x[1] + 0.4 || z < s.end || z > s.foot) return 0;
+  if (z <= s.top) return s.height;
+  return s.height * (s.foot - z) / (s.foot - s.top);
 }

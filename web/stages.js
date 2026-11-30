@@ -16,7 +16,7 @@
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
 //   action(stage, id)            a required action was done
 
-import { ROOMS } from './layout.js';
+import { ELEVATOR, ROOMS } from './layout.js';
 
 export const REGION = '한빛시 지역';  // the (made-up) town named in the 문자 and 방송
 export const TIME_LIMIT = 60;       // seconds per stage
@@ -31,7 +31,9 @@ const room = (id) => ({ name: ROOMS[id].name, room: ROOMS[id], marker: ROOMS[id]
 export const PLACES = {
   home:        room('home'),
   underground: room('underground'),
-  upstairs:    room('upstairs'),
+  upstairs:    { ...room('upstairs'), marker: ROOMS.lobby.outside.at, r: ROOMS.lobby.outside.r },   // through the lobby
+  // the elevator ring in the lobby: a wrong choice in every alert (marked in the lobby itself, not here)
+  elevator:    { name: ELEVATOR.name, pos: ELEVATOR.at, r: ELEVATOR.r, noMarker: true },
   plaza:       { name: '광장 (주민 집결지)', pos: [0, -5], r: 1.6 },
 };
 
@@ -61,6 +63,7 @@ export const STAGES = [
       { place: 'underground', why: '경계경보는 대피를 준비하는 단계입니다. 지하 대피소는 공습경보 때 갑니다.' },
       { place: 'upstairs', why: '경계경보 때는 밖에 머물지 말고 집에서 방송을 들으며 대비합니다.' },
       { place: 'plaza', why: '광장은 경보가 해제된 뒤 모이는 곳입니다. 지금은 집에서 대비하세요.' },
+      { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
     actions: [],          // later: 'radio', 'gas-valve', 'gear-check'
     guide: '집으로 가서 방송을 듣고, 가스 밸브를 잠그고, 보호장비를 점검하세요.',
@@ -82,6 +85,7 @@ export const STAGES = [
     wrong: [
       { place: 'home', why: '지상 주택은 공습을 막지 못합니다.' },
       { place: 'upstairs', why: '공습 때 지상 건물 위층은 가장 위험합니다.' },
+      { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
     actions: [],          // later: 'survival-bag', 'stairs'
     guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하세요.',
@@ -101,11 +105,12 @@ export const STAGES = [
     target: 'upstairs',
     wrong: [
       { place: 'underground', why: '화학 가스는 공기보다 무거워 지하에 고입니다.' },
+      { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
     actions: [],          // later: 'gas-mask', 'close-windows', 'ventilation-off'
-    guide: '방독면을 쓰고 지하에서 나와 상가 건물 위층 실내로 가세요. 도착하면 문과 창문을 닫으세요.',
+    guide: '방독면을 쓰고 지하에서 나와 상가 건물 위층 실내로 가세요. 엘리베이터 대신 계단을 이용하고, 도착하면 문과 창문을 닫으세요.',
     summary: '화생방경보: 방독면 착용, 지하에서 나와 높은 층 실내로, 문·창문 닫기',
-    answer: '정답: 상가 건물 위층. 화학 공격이 확인되면 지하에서 나와 높은 층 실내로 갑니다.',
+    answer: '정답: 상가 건물 위층. 화학 공격이 확인되면 지하에서 나와 계단으로 높은 층 실내에 갑니다.',
   },
   {
     id: 'all-clear', name: '경보해제',
@@ -215,7 +220,7 @@ export class StageMachine {
       return;
     }
     const w = s.wrong.find((x) => x.place === id);
-    if (w) this.fail({ kind: 'wrong', place: id, title: `${topic(this.places[id].name)} 틀린 장소입니다. ${w.why}`, line: s.answer });
+    if (w) this.fail({ kind: 'wrong', place: id, title: `${w.title ?? topic(this.places[id].name) + ' 틀린 장소입니다.'} ${w.why}`, line: s.answer });
   }
 
   checkClear() {

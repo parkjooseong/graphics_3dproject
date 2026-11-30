@@ -12,7 +12,8 @@ import { Sound } from './sound.js';
 import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
-import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateExitTags } from './interiors.js';
+import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
+import { floorHeight } from './layout.js';
 
 const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at
@@ -181,8 +182,11 @@ const doors = new Doorways((to, door, leaving) => {
   // entering: camera behind the player. Leaving: behind it is the building, so look back at the door
   cam.yaw = leaving ? Math.atan2(away.x, away.z) : Math.atan2(-away.x, -away.z);
 });
+// the elevator works, except in an alert that says to take the stairs: then walking into it
+// fails the stage (stages.js) and the player stays in the lobby
+doors.canUse = (z) => !z.elevator || !['running', 'failed'].includes(stages.state) || !stages.stage.wrong.some((w) => w.place === 'elevator');
 function teleport([x, z], note = '') {
-  player.pos.set(x, 0, z);
+  player.pos.set(x, floorHeight(x, z), z);
   walkTarget = null;
   doors.reset(player.pos);
   cam.target.copy(player.pos).y += 1.4;      // no camera swoop across the map
@@ -358,6 +362,8 @@ function step(dt) {
   doors.update(dt, player.pos);
   if (doors.locked) walkTarget = null;                  // no walking while the screen goes black
   player.update(dt, doors.locked ? new THREE.Vector3() : moveInput(), sprint);
+  player.pos.y = floorHeight(player.pos.x, player.pos.z);   // 0 except on the lobby stairs
+  updateElevator(dt, player.pos);
   if (walkTarget) {                                     // blocked by a wall for a while: give up
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z);
     stuck = moved < 0.3 * Player.WALK * dt ? stuck + dt : 0;
@@ -410,6 +416,7 @@ if (params.get('t')) {
   for (let i = 0; i < n; i++) step(1 / 60);
   renderer.setAnimationLoop(renderFrame);
   if (stages.log) document.body.dataset.stages = JSON.stringify(stages.log);
+  document.body.dataset.player = [player.pos.x, player.pos.y, player.pos.z].map((v) => v.toFixed(2)).join(',');
   if (sound.log) document.body.dataset.sounds = JSON.stringify(sound.log.map(([t, r]) => [Math.round(t * 100) / 100, r]));
   document.title = 'READY';
 } else {

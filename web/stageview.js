@@ -28,6 +28,7 @@ export class PlaceMarkers {
     this.group = new THREE.Group();
     this.byId = {};
     for (const [id, p] of Object.entries(places)) {
+      if (p.noMarker) continue;                  // drawn by its room (the lobby elevator)
       const m = new THREE.Group();
       const [x, z] = p.marker ?? p.pos;          // a shelter's ring sits at its entrance
       m.position.set(x, 0, z);
