@@ -99,9 +99,9 @@ export class AlertAudio {
     const echo = c.createDelay(1);
     echo.delayTime.value = 0.23;
     const fb = c.createGain();
-    fb.gain.value = 0.22;
+    fb.gain.value = 0.17;
     const wet = c.createGain();
-    wet.gain.value = 0.35;
+    wet.gain.value = 0.27;
     const out = c.createGain();
     out.gain.value = volume;
     src.connect(hp).connect(lp).connect(peak).connect(drive);
@@ -340,8 +340,7 @@ export class AlertDelivery {
       this.note('siren');
       this.sirenOn(true);
       if (this.audio.running) this.sirenH = this.audio.siren();
-      this.voice.text.textContent = `(${s.name} 사이렌 · 파상음 1분: 5초 동안 올라가고 3초 동안 내려가는 소리)`;
-      this.voice.el.hidden = false;
+      this.voice.el.hidden = true;                         // the siren plays without a caption box
       await this.wait(SIREN.length, token);
       this.sirenOn(false);
       if (token !== this.voice.token) return;

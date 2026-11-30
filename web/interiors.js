@@ -8,7 +8,7 @@
 //   cutaway()         lowers the walls between the camera and the player, so a third-person
 //                     camera can look into a room that has no ceiling
 import * as THREE from 'three';
-import { ROOMS, roomAt } from './layout.js';
+import { ELEVATOR, floorHeight, ROOMS, roomAt, STAIRS } from './layout.js';
 import { makeCollider } from './physics.js';
 
 const MODELS = '../assets/models/';
@@ -60,6 +60,14 @@ const FURNISH = {
     ['supplies/water_bottle.glb', 2.0, 2.1, 0, { h: 0.3, y: 0.46 }],
     ['supplies/first_aid.glb', 2.5, 2.1, 30, { h: 0.25, y: 0.46 }],
   ],
+  lobby: [
+    // ground floor of the east shops: stairs on the west wall, elevator on the east wall (built below)
+    [FURN + 'pottedPlant.glb', 69.0 - 70, 164.4 - 160, 0, { s: FS }],
+    [FURN + 'pottedPlant.glb', 75.4 - 70, 164.4 - 160, 0, { s: FS }],
+    [FURN + 'loungeSofa.glb', 3.0, -4.3, 0, { s: FS }],
+    [FURN + 'tableCoffee.glb', 3.0, -3.2, 0, { s: FS }],
+    [FURN + 'cardboardBoxClosed.glb', -2.6, -4.4, 10, { s: FS }],
+  ],
   underground: [
     ['shelter/parking_garage.glb', 0, 0, 0, { s: 1 }],              // floor, parking lines and columns
     ['shelter/concrete_stairs.glb', -7.75, -7.75, 180, { h: 3.9 }],  // the way down from the subway entrance
@@ -93,6 +101,8 @@ const FURNISH = {
 const WALLS = {
   home: { north: ['w', 'win', 'win', 'w'], south: ['w', 'door', 'win', 'w'],
           west: ['w', 'win', 'w', 'w'], east: ['w', 'w', 'win', 'w'] },
+  lobby: { north: ['w', 'w', 'win', 'win', 'w', 'w'], south: ['win', 'w', 'w', 'door', 'w', 'win'],
+           west: ['w', 'w', 'w', 'w', 'w'], east: ['w', 'w', 'w', 'win', 'w'] },
   upstairs: { north: ['win', 'win', 'w', 'win', 'win'], south: ['w', 'win', 'w', 'win', 'w'],
               west: ['w', 'open', 'w', 'w'], east: ['w', 'w', 'win', 'w'] },
 };
@@ -101,6 +111,7 @@ const PIECE = { w: 'wall.glb', win: 'wallWindow.glb', door: 'wallDoorway.glb', o
 // how each room is lit (the town uses the scene's own sky, fog and sun)
 const LIGHT = {
   home:        { bg: '#20242b', sun: 0.3, env: 0.35, fill: [[0, 0, 0xffe2b8, 10]] },
+  lobby:       { bg: '#20242b', sun: 0.3, env: 0.4,  fill: [[-2, 0, 0xfff1dc, 14], [3, 0, 0xfff1dc, 10]] },
   upstairs:    { bg: '#20242b', sun: 0.3, env: 0.4,  fill: [[0, 0, 0xfff1dc, 12]] },
   underground: { bg: '#0b0d10', sun: 0.12, env: 0.3, fill: [[-5, -4, 0xdfeeff, 30], [4, -4, 0xdfeeff, 30],
                                                            [-5, 4, 0xdfeeff, 30], [4, 4, 0xdfeeff, 30]] },
@@ -272,36 +283,159 @@ export async function buildInteriors(scene, loader) {
   rule.rotation.y = Math.PI / 2;
   walls.underground.west.add(rule);
 
-  // the way out of every room: a green ring and a label, like the entrance rings in the town
-  for (const r of Object.values(ROOMS)) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r.inside.r - 0.12, r.inside.r, 32),
-      new THREE.MeshBasicMaterial({ color: 0x3fdc7a, transparent: true, opacity: 0.9, depthWrite: false }));
+  // the way out of every room: a green ring and a label, like the entrance rings in the town.
+  // A room entered from another room (the upper floor, from the lobby stairs) also gets a ring
+  // there, and the elevator gets one: the two ways up look alike, so the player has to choose.
+  const ringAt = ([x, z], r, text, color) => {
+    const y = floorHeight(x, z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r, 32),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(r.inside.at[0], 0.03, r.inside.at[1]);
-    const tag = tagSprite('나가기');
-    tag.position.set(r.inside.at[0], 2.2, r.inside.at[1]);
+    ring.position.set(x, y + 0.03, z);
+    const tag = tagSprite(text, color);
+    tag.position.set(x, y + 2.2, z);
     root.add(ring, tag);
     exitTags.push(tag);
+  };
+  for (const r of Object.values(ROOMS)) {
+    ringAt(r.inside.at, r.inside.r, r.exitTag ?? '나가기', 0x3fdc7a);
+    if (r.entryTag) ringAt(r.outside.at, r.outside.r, r.entryTag, 0x4fc3ff);
   }
+  ringAt(ELEVATOR.at, ELEVATOR.r, ELEVATOR.name, 0x4fc3ff);
+  const stairTag = tagSprite('계단', 0x4fc3ff);
+  stairTag.position.set((STAIRS.x[0] + STAIRS.x[1]) / 2, 2.0, STAIRS.foot + 0.5);
+  root.add(stairTag);
+  exitTags.push(stairTag);
+
+  // the two ways up in the lobby
+  colliders.push(...await buildStairs(root, loader, cache));
+  colliders.push(...await buildElevator(root, loader, cache));
 
   return { root, props, colliders, walls, exitTags };
 }
 
-function tagSprite(text) {
+function tagSprite(text, color = 0x3fdc7a) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 72;
+  c.width = 384; c.height = 72;
   const g = c.getContext('2d');
-  g.fillStyle = 'rgba(25, 110, 60, 0.85)';
-  g.beginPath(); g.roundRect(4, 4, 248, 64, 18); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 38px system-ui, "Malgun Gothic", sans-serif';
+  const k = new THREE.Color(color).multiplyScalar(0.45);
+  g.fillStyle = `rgba(${k.r * 255 | 0}, ${k.g * 255 | 0}, ${k.b * 255 | 0}, 0.85)`;
+  g.font = 'bold 38px system-ui, "Malgun Gothic", sans-serif';
+  const w = Math.min(376, g.measureText(text).width + 56);
+  g.beginPath(); g.roundRect(192 - w / 2, 4, w, 64, 18); g.fill();
+  g.fillStyle = '#fff';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 128, 38);
+  g.fillText(text, 192, 38);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-  sp.scale.set(1.4, 0.4, 1);
+  sp.scale.set(2.1, 0.4, 1);
   return sp;
 }
+
+// ------------------------------------------------------------ stairs and elevator in the lobby
+const STAIR_MODEL = 'building/staircase.glb';      // 13 steps, 0.845 rise / 1.0 run per step (model units)
+const ELEVATOR_MODEL = 'building/elevator.glb';
+const steel = new THREE.MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.35 });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x5a5f66, metalness: 0.5, roughness: 0.5 });
+
+// the staircase model stretched onto STAIRS (layout.js), a landing slab at the top, and a railing
+async function buildStairs(root, loader, cache) {
+  const s = STAIRS, out = [];
+  const stairs = await loadFitted(loader, cache, STAIR_MODEL, { s: 1 });
+  const box = new THREE.Box3().setFromObject(stairs);
+  const size = box.getSize(new THREE.Vector3());
+  // top tread of the model is at 11.12 of its 14.34 height; it ends at the model's far (-z) end
+  const sy = s.height / 11.12, sz = (s.foot - s.top) / (size.z - 1.2), sx = (s.x[1] - s.x[0]) / size.x;
+  stairs.scale.set(sx, sy, sz);
+  stairs.position.set((s.x[0] + s.x[1]) / 2, 0, s.foot - size.z * sz / 2);
+  root.add(stairs);
+  // landing: from the top tread to the north wall
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(s.x[1] - s.x[0], 0.25, s.top - s.end),
+    new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.85 }));
+  slab.position.set((s.x[0] + s.x[1]) / 2, s.height - 0.125, (s.top + s.end) / 2);
+  slab.castShadow = slab.receiveShadow = true;
+  const under = new THREE.Mesh(new THREE.BoxGeometry(s.x[1] - s.x[0], s.height - 0.25, s.top - s.end),
+    new THREE.MeshStandardMaterial({ color: 0xcfcac2, roughness: 0.95 }));
+  under.position.set((s.x[0] + s.x[1]) / 2, (s.height - 0.25) / 2, (s.top + s.end) / 2);
+  root.add(slab, under);
+  // railing along the open (east) side of the landing
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, s.top - s.end), frameMat);
+  rail.position.set(s.x[1] - 0.03, s.height + 0.9, (s.top + s.end) / 2);
+  root.add(rail);
+  for (let z = s.end + 0.2; z < s.top; z += 0.55) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.04), frameMat);
+    post.position.set(s.x[1] - 0.03, s.height + 0.45, z);
+    root.add(post);
+  }
+  // the stairs can only be climbed from the foot: the east side is closed off (the railing)
+  out.push({ type: 'box', lo: [s.x[1], s.end], hi: [s.x[1] + 0.15, s.foot - 0.6], height: s.height + 1 });
+  return out;
+}
+
+// the elevator: a model when assets/models/building/elevator.glb is there, otherwise steel
+// doors in a frame; a call button, the floor display and the usual warning sign around it
+async function buildElevator(root, loader, cache) {
+  const [wx, wz] = ELEVATOR.wall;
+  const g = new THREE.Group();
+  g.position.set(wx, 0, wz);
+  g.rotation.y = -Math.PI / 2;          // faces west, into the lobby
+  root.add(g);
+  let model = null, front = 0.12, doors = null;
+  try { model = await loadFitted(loader, cache, ELEVATOR_MODEL, { h: 2.5 }); } catch { /* no model yet */ }
+  if (model) {
+    // the model is a whole 2.5 m cabin with its doors on +z: sink it into the wall so only the
+    // front stands out, like a shaft behind the wall
+    const b = new THREE.Box3().setFromObject(model);
+    front = 0.6;
+    model.position.z = front - (b.max.z - b.min.z) / 2;
+    g.add(model);
+    const clip = (await cache.get(ELEVATOR_MODEL)).animations.find((a) => /open/i.test(a.name));
+    if (clip) {
+      const mixer = new THREE.AnimationMixer(model);
+      const act = mixer.clipAction(clip);
+      act.setLoop(THREE.LoopOnce, 1);
+      act.clampWhenFinished = true;
+      doors = { mixer, act, open: false, len: clip.duration };
+    }
+  } else {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.35, 0.12), frameMat);
+    frame.position.set(0, 1.175, 0.0);
+    g.add(frame);
+    for (const side of [-1, 1]) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.15, 0.05), steel);
+      leaf.position.set(side * 0.305, 1.075, 0.08);
+      g.add(leaf);
+    }
+  }
+  const button = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.03), frameMat);
+  const side = model ? 1.45 : 1.0;
+  button.position.set(side, 1.1, 0.1);
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+  lamp.position.set(side, 1.15, 0.12);
+  const floorSign = label('▲ 1F', 0.5, 0.2, { bg: '#111', fg: '#ff9d3c', font: 'bold 400px' });
+  floorSign.position.set(0, model ? 2.25 : 2.55, front + 0.01);
+  const warn = label('화재 등 비상시\n엘리베이터 사용 금지\n계단을 이용하세요', 0.7, 0.55, { bg: '#c0392b', fg: '#fff', font: 'bold 110px' });
+  warn.position.set(-side - 0.15, 1.5, 0.08);
+  g.add(button, lamp, floorSign, warn);
+  // the doors open while the player stands in front of them and close again when they leave
+  const at = new THREE.Vector2(...ELEVATOR.at);
+  elevatorDoors = !doors ? null : (dt, pos) => {
+    const near = at.distanceTo(new THREE.Vector2(pos.x, pos.z)) < 2.2;
+    if (near !== doors.open) {
+      doors.open = near;
+      const t = doors.act.isRunning() ? doors.act.time : near ? 0 : doors.len;
+      doors.act.reset();
+      doors.act.timeScale = near ? 1 : -1;
+      doors.act.time = t;
+      doors.act.play();
+    }
+    doors.mixer.update(dt);
+  };
+  return [{ type: 'box', lo: [wx - front, wz - 1.3], hi: [wx, wz + 1.3], height: 2.5 }];
+}
+let elevatorDoors = null;
+export function updateElevator(dt, pos) { elevatorDoors?.(dt, pos); }
 
 // The subway entrance's stairwell goes below y = 0, where the ground plane would cover it.
 // Draw the entrance first, then an invisible lid over the stairwell that writes only depth:
@@ -414,12 +548,16 @@ const FADE_OUT = 0.3, BLACK = 0.25, FADE_IN = 0.45, NOTE = 2.4;
 export class Doorways {
   constructor(onMove) {
     this.onMove = onMove;     // f([x, z] arrive, [x, z] door behind the player, leaving a room?)
+    this.canUse = () => true; // f(zone): false keeps the player where they are (main.js: elevator in an alert)
     this.zones = [];
     for (const [id, r] of Object.entries(ROOMS)) {
       // door = the door at the other end, so the player arrives facing away from it
       this.zones.push({ room: id, at: r.outside.at, r: r.outside.r, to: r.inside.arrive, door: r.inside.at, text: r.enterText });
       this.zones.push({ room: id, at: r.inside.at, r: r.inside.r, to: r.outside.arrive, door: r.outside.at, text: r.exitText, exit: true });
     }
+    const up = ROOMS[ELEVATOR.to];
+    this.zones.push({ room: ELEVATOR.to, at: ELEVATOR.at, r: ELEVATOR.r, to: up.inside.arrive, door: up.inside.at,
+                      text: ELEVATOR.text, elevator: true });
     this.state = 'idle';
     this.t = 0;
     this.noteT = 0;
@@ -455,7 +593,7 @@ export class Doorways {
     if (this.state === 'idle') {
       const now = this.zonesAt(pos);
       for (const z of now) {
-        if (!this.inside.has(z)) { this.state = 'out'; this.t = 0; this.zone = z; break; }
+        if (!this.inside.has(z) && this.canUse(z)) { this.state = 'out'; this.t = 0; this.zone = z; break; }
       }
       this.inside = now;
     }

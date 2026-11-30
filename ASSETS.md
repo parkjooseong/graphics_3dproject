@@ -23,7 +23,7 @@
 
 ## 대피소 모델 (프로젝트에서 추가, `assets/models/shelter`, `subway`, `signs`, `supplies`, `kenney-furniture-kit`)
 
-집, 지하 대피소, 상가 위층 실내(`web/interiors.js`)와 지하철 입구(`scene.json`)에 쓰는 모델입니다.
+집, 지하 대피소, 상가 1층 로비(계단·엘리베이터)와 위층 실내(`web/interiors.js`)와 지하철 입구(`scene.json`)에 쓰는 모델입니다.
 
 ### CC BY (출처 표기 필수)
 
@@ -36,6 +36,8 @@
 | `signs/exit_sign_lowpoly.glb` | Low poly emergency exit sign | Mckai | CC BY 4.0 | https://sketchfab.com/3d-models/low-poly-emergency-exit-sign-c722867b5bf5457daf598bb3bc68dd24 |
 | `supplies/fire_extinguisher.glb` | Fire Extinguisher | dook | CC BY 3.0 | https://poly.pizza/m/LtrzDvRya9 |
 | `supplies/flashlight.glb` | Flashlight | Robert Ramsay | CC BY 3.0 | https://poly.pizza/m/bJaT8R5j3uD |
+| `building/elevator.glb` (0.9 MB) | Elevator - Low Poly Animated | JeffK | CC BY 4.0 | https://sketchfab.com/3d-models/elevator-low-poly-animated-3a9cc99aeb284a4080c03374277231ae |
+| `building/staircase.glb` | Staircase | Poly by Google | CC BY 3.0 | https://poly.pizza/m/0pEtBW3giNY |
 
 - 괄호 안 크기가 큰 세 파일은 대부분 1024x1024 텍스처입니다. 로딩이 느리면 텍스처를 512로 줄이면 됩니다.
 - 모델 파일은 고치지 않았고, 크기와 위치만 코드에서 맞춥니다.
@@ -62,6 +64,8 @@
 - "Low poly emergency exit sign" by Mckai, licensed under CC BY 4.0, via Sketchfab
 - "Fire Extinguisher" by dook, licensed under CC BY 3.0, via Poly Pizza
 - "Flashlight" by Robert Ramsay, licensed under CC BY 3.0, via Poly Pizza
+- "Elevator - Low Poly Animated" by JeffK, licensed under CC BY 4.0, via Sketchfab
+- "Staircase" by Poly by Google, licensed under CC BY 3.0, via Poly Pizza
 
 ## 효과음 (`assets/sounds`)
 
