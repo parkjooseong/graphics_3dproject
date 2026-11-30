@@ -218,7 +218,8 @@ export async function buildInteriors(scene, loader) {
       root.add(obj);
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
-      props.push({ obj, box });
+      // the garage is the whole shelter (floor, ceiling, columns): picking it would hide everything inside
+      if (!model.includes('parking_garage')) props.push({ obj, box });
       if (model.includes('parking_garage')) colliders.push(...columnColliders(obj));
       else if (!opt.y) {
         const c = makeCollider(obj.name, box, obj.position);

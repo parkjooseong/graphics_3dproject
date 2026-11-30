@@ -1,10 +1,11 @@
 // What the player sees of the stage machine (stages.js):
 //   - a glowing ring and a name label at every entrance (shelters) or open-air place (plaza)
-//   - a top banner with the current alert, stage progress and the countdown
+//   - a top banner with the current alert, stage progress and the countdown, and the actions done so far
 //   - a one-line message for clear / fail, and the survival ending
 // All places look the same, so the markers never give the answer away
 // (guide mode will highlight the target in a later step).
 import * as THREE from 'three';
+import { ACTIONS } from './stages.js';
 
 function label(text) {
   const c = document.createElement('canvas');
@@ -64,6 +65,7 @@ export class StageHud {
     this.timer = this.root.querySelector('.timer');
     this.steps = this.root.querySelector('.steps');
     this.sms = this.root.querySelector('.sms');
+    this.todo = this.root.querySelector('.todo');
     this.msg = document.getElementById('stage-msg');
     this.end = document.getElementById('ending');
     this.steps.innerHTML = machine.stages.map((s) => `<span>${s.name.replace('경보', '')}</span>`).join('');
@@ -75,7 +77,10 @@ export class StageHud {
       this.root.classList.toggle('siren', s.alert.siren);
       this.hideMsg();
       this.drawSteps();
+      this.drawTodo();
     });
+    machine.on('action', () => this.drawTodo());
+    machine.on('arrive', () => this.drawTodo());
     machine.on('clear', (s, rec) => this.showMsg('ok', `통과! ${rec.time.toFixed(1)}초`, s.summary));
     machine.on('fail', (s, info) => this.showMsg('bad', info.title, info.line));
     machine.on('ending', (records) => this.showEnding(records));
@@ -85,6 +90,17 @@ export class StageHud {
     [...this.steps.children].forEach((el, i) => {
       el.className = this.m.records[i].cleared ? 'done' : i === this.m.index ? 'now' : '';
     });
+  }
+  // actions done (with a check) and how many are left; the names of the missing ones stay hidden,
+  // the 문자 and the broadcast say what to do (guide mode will list them)
+  drawTodo() {
+    const s = this.m.stage, done = s.actions.filter((a) => this.m.done.has(a));
+    const left = s.actions.length - done.length;
+    this.todo.hidden = !s.actions.length;
+    this.todo.replaceChildren(...done.map((a) => Object.assign(document.createElement('span'), { className: 'ok', textContent: ACTIONS[a] })),
+      Object.assign(document.createElement('span'), { className: 'left',
+        textContent: left ? `${this.m.arrived ? '도착! ' : ''}남은 행동 ${left}가지` : '행동 완료' }));
+    this.todo.classList.toggle('need', this.m.arrived && left > 0);
   }
   showMsg(kind, title, text) {
     this.msg.className = kind;

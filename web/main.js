@@ -14,6 +14,7 @@ import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
 import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
 import { floorHeight } from './layout.js';
+import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
 
 const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at
@@ -135,6 +136,7 @@ scene.add(colliderView);
 // ------------------------------------------------------------ picking and click-to-move
 let selected = null;        // picked object
 let walkTarget = null;      // click-to-move goal on the ground
+let using = null;           // interactable the player walks up to; used once within REACH
 let stuck = 0;
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.3, 24),
   new THREE.MeshBasicMaterial({ color: 0x33ff66 }));
@@ -166,12 +168,17 @@ const minimap = new Minimap(scene);
 
 // ------------------------------------------------------------ alert stages (stages.js)
 const stages = new StageMachine();
+// the things each stage asks for (radio, gas valve, 방독면, 생존가방, windows, ventilation): actions.js
+const actions = new Interactions(scene, stages, interiors, player);
+props.push(...actions.pickables);
+colliders.push(...actions.colliders);
 const markers = new PlaceMarkers(scene, stages.places);
 const stageHud = new StageHud(stages);
 // 위급재난문자 + 사이렌 + 민방위 경보 방송 for every alert (alerts.js)
 const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? [] : null,
   holdTimer: !params.get('t') });   // test mode (?t) keeps the old fixed 60 s from the alert
 stageHud.smsText = (s) => alerts.smsText(s);
+actions.sound = (role, pos) => sound.play(role, pos);
 if (alerts.log) window.alertsForTest = alerts;
 if (params.get('phone') === 'iphone') alerts.togglePhoneStyle();
 // entrances and exits: fade to black, move the player, fade back in (interiors.js)
@@ -184,10 +191,16 @@ const doors = new Doorways((to, door, leaving) => {
 });
 // the elevator works, except in an alert that says to take the stairs: then walking into it
 // fails the stage (stages.js) and the player stays in the lobby
-doors.canUse = (z) => !z.elevator || !['running', 'failed'].includes(stages.state) || !stages.stage.wrong.some((w) => w.place === 'elevator');
+// leaving a room without what the stage needs from it (생존가방, 방독면) fails the stage there
+doors.canUse = (z) => {
+  if (z.exit && stages.leaving(z.room)) return false;
+  return !z.elevator || !['running', 'failed'].includes(stages.state) || !stages.stage.wrong.some((w) => w.place === 'elevator');
+};
+actions.note = (text) => doors.showNote(text);
 function teleport([x, z], note = '') {
   player.pos.set(x, floorHeight(x, z), z);
   walkTarget = null;
+  using = null;
   doors.reset(player.pos);
   cam.target.copy(player.pos).y += 1.4;      // no camera swoop across the map
   if (note !== null) doors.flash(note);       // a (re)started stage fades in from black
@@ -206,8 +219,9 @@ function startStages(i = 0) {
   stages.start(i, player.pos);
 }
 
-// pick the nearest object under the mouse. An interactable one is selected; for the ground or any
-// other object (building, road, tree) the player walks to the clicked point on the ground
+// pick the nearest object under the mouse. An interactable one is selected and the player walks up
+// to it and uses it (actions.js); for the ground or any other object (building, road, tree) the
+// player walks to the clicked point on the ground
 function click(mx, my) {
   if (minimap.contains(mx, my)) {             // a click on the minimap: walk there
     walkTarget = minimap.toWorld(mx, my);
@@ -224,9 +238,13 @@ function click(mx, my) {
   if (best?.userData.interactable) {
     select(best);
     sound.play('select');
+    using = props.find((it) => it.obj === best);
+    walkTarget = groundDistance(player.pos, using.box) <= REACH ? null : approachPoint(player.pos, using.box);
+    stuck = 0;
   } else if (bestT < Infinity) {       // ground, or walk up to a non-interactable object (a wall stops the player)
     walkTarget = ray.at(bestT, new THREE.Vector3()).setY(0);
     stuck = 0;
+    using = null;
     select(null);
     sound.play('move');
   }
@@ -367,7 +385,14 @@ function step(dt) {
   if (walkTarget) {                                     // blocked by a wall for a while: give up
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z);
     stuck = moved < 0.3 * Player.WALK * dt ? stuck + dt : 0;
-    if (stuck > 0.6) walkTarget = null;
+    if (stuck > 0.6) { walkTarget = null; using = null; }
+  }
+  if (using && !doors.locked && groundDistance(player.pos, using.box) <= REACH) {   // close enough: use it
+    walkTarget = null;
+    player.lookAt = using.box.getCenter(new THREE.Vector3());
+    actions.use(using.obj);
+    using = null;
+    select(null);
   }
   marker.visible = walkTarget !== null;
   if (walkTarget) marker.position.copy(walkTarget).setY(0.02);
@@ -377,6 +402,7 @@ function step(dt) {
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
   stages.update(dt, player.pos);
   markers.update(dt);
+  actions.update(dt);
   stageHud.update();
 }
 

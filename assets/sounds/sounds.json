@@ -7,5 +7,11 @@
   "wall":       { "files": ["wall_0.wav", "wall_1.wav"], "gain": 0.6 },
   "bark":       { "files": ["bark_0.wav", "bark_1.wav"], "gain": 0.45 },
   "select":     { "files": ["select_0.wav"], "gain": 0.5, "ui": true },
-  "move":       { "files": ["move_0.wav"], "gain": 0.35, "ui": true }
+  "move":       { "files": ["move_0.wav"], "gain": 0.35, "ui": true },
+  "valve":      { "files": ["library/kenney-rpg-audio/metalLatch.ogg"], "gain": 0.7 },
+  "switch":     { "files": ["library/kenney-interface-sounds/switch_002.ogg"], "gain": 0.7 },
+  "check":      { "files": ["library/kenney-rpg-audio/beltHandle1.ogg"], "gain": 0.6 },
+  "bag":        { "files": ["library/kenney-rpg-audio/handleSmallLeather.ogg"], "gain": 0.7 },
+  "cloth":      { "files": ["library/kenney-rpg-audio/cloth1.ogg"], "gain": 0.7 },
+  "window":     { "files": ["library/kenney-rpg-audio/doorClose_1.ogg"], "gain": 0.6 }
 }

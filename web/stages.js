@@ -9,12 +9,12 @@
 //   alert(stage, attempt)        a stage starts (first time or after a failure)
 //   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert)
 //   clear(stage, record)         target reached and every action done
-//   fail(stage, info)            info = { kind: 'timeout' | 'wrong', place, title, line }
+//   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing', place, title, line }
 //                                (title = what went wrong, line = the answer and its reason)
 //   restart(stage)               the failed stage starts again (player goes back to stage.spawn)
 //   ending(records)              all stages cleared
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
-//   action(stage, id)            a required action was done
+//   action(stage, id)            a required action was done (actions.js)
 
 import { ELEVATOR, ROOMS } from './layout.js';
 
@@ -22,6 +22,18 @@ export const REGION = '한빛시 지역';  // the (made-up) town named in the �
 export const TIME_LIMIT = 60;       // seconds per stage
 export const CLEAR_PAUSE = 3;       // seconds the success line stays before the next alert
 export const FAIL_PAUSE = 5;        // seconds the answer line stays before the restart
+
+// Things to do on the way or after arriving (actions.js has the objects). The HUD shows the
+// ones already done and how many are left.
+export const ACTIONS = {
+  'radio':           '라디오 켜기',
+  'gas-valve':       '가스 밸브 잠그기',
+  'gear-check':      '방독면 점검',
+  'survival-bag':    '생존가방 챙기기',
+  'gas-mask':        '방독면 쓰기',
+  'close-windows':   '문과 창문 닫기',
+  'ventilation-off': '환기장치 끄기',
+};
 
 // Places the stages ask for. The three shelters are rooms behind an entrance (layout.js):
 // being inside the room is being at the place. The plaza is an open-air ring in the town.
@@ -65,7 +77,7 @@ export const STAGES = [
       { place: 'plaza', why: '광장은 경보가 해제된 뒤 모이는 곳입니다. 지금은 집에서 대비하세요.' },
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
-    actions: [],          // later: 'radio', 'gas-valve', 'gear-check'
+    actions: ['radio', 'gas-valve', 'gear-check'],
     guide: '집으로 가서 방송을 듣고, 가스 밸브를 잠그고, 보호장비를 점검하세요.',
     summary: '경계경보: 집에서 방송 청취, 가스 밸브 잠금, 보호장비 점검',
     answer: '정답: 집(실내). 방송을 들으며 가스 밸브를 잠그고 보호장비를 점검합니다.',
@@ -87,7 +99,10 @@ export const STAGES = [
       { place: 'upstairs', why: '공습 때 지상 건물 위층은 가장 위험합니다.' },
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
-    actions: [],          // later: 'survival-bag', 'stairs'
+    actions: ['survival-bag'],
+    // leaving the house without the bag fails the stage
+    carry: [{ action: 'survival-bag', leave: 'home', title: '생존가방을 챙기지 않았습니다!',
+              why: '대피할 때는 물, 비상식량, 손전등, 구급약이 든 생존가방을 챙깁니다.' }],
     guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하세요.',
     summary: '공습경보: 생존가방을 챙겨 지하시설로 대피, 계단 이용',
     answer: '정답: 지하 대피소. 생존가방을 챙겨 계단으로 가까운 지하시설에 대피합니다.',
@@ -107,10 +122,12 @@ export const STAGES = [
       { place: 'underground', why: '화학 가스는 공기보다 무거워 지하에 고입니다.' },
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
-    actions: [],          // later: 'gas-mask', 'close-windows', 'ventilation-off'
+    actions: ['gas-mask', 'close-windows', 'ventilation-off'],
+    carry: [{ action: 'gas-mask', leave: 'underground', title: '방독면을 쓰지 않았습니다!',
+              why: '화학 가스가 퍼진 밖으로 나가기 전에 방독면부터 씁니다.' }],
     guide: '방독면을 쓰고 지하에서 나와 상가 건물 위층 실내로 가세요. 엘리베이터 대신 계단을 이용하고, 도착하면 문과 창문을 닫으세요.',
     summary: '화생방경보: 방독면 착용, 지하에서 나와 높은 층 실내로, 문·창문 닫기',
-    answer: '정답: 상가 건물 위층. 화학 공격이 확인되면 지하에서 나와 계단으로 높은 층 실내에 갑니다.',
+    answer: '정답: 상가 건물 위층. 방독면을 쓰고 지하에서 나와 계단으로 높은 층 실내에 간 뒤 문과 창문을 닫고 환기장치를 끕니다.',
   },
   {
     id: 'all-clear', name: '경보해제',
@@ -124,7 +141,7 @@ export const STAGES = [
              repeat: true },     // 지역 방송문안: 해제 방송은 처음부터 1회 더
     target: 'plaza',
     wrong: [],
-    actions: [],          // later: 'radio'
+    actions: [],
     guide: '방송을 계속 들으며 광장 집결지로 가서 복구와 구조에 협조하세요.',
     summary: '경보해제: 방송 지시에 따라 복구와 구조에 협조',
     answer: '정답: 광장 집결지. 해제 뒤에도 방송을 들으며 복구와 구조에 협조합니다.',
@@ -188,12 +205,22 @@ export class StageMachine {
     this.emit('alert', this.stage, this.records[i].fails.length + 1);
   }
 
-  // a later step (interactions) reports actions like 'gas-mask' here
+  // actions.js reports actions like 'gas-mask' here
   completeAction(id) {
     if (this.state !== 'running' || !this.stage.actions.includes(id) || this.done.has(id)) return;
     this.done.add(id);
     this.emit('action', this.stage, id);
     this.checkClear();
+  }
+
+  // the player is about to leave `room` (a shelter's exit ring). A stage that needs something taken
+  // along (생존가방, 방독면) fails if it is still missing; returns true then (the player stays inside)
+  leaving(room) {
+    if (this.state !== 'running') return false;
+    const c = (this.stage.carry ?? []).find((x) => x.leave === room && !this.done.has(x.action));
+    if (!c) return false;
+    this.fail({ kind: 'missing', place: room, title: `${c.title} ${c.why}`, line: this.stage.answer });
+    return true;
   }
 
   update(dt, pos) {
