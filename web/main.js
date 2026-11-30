@@ -14,7 +14,7 @@ import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -83,6 +83,9 @@ async function place(desc) {
       if (o.material.map) o.material.map.magFilter = THREE.NearestFilter;   // crisp color atlas
     }
   });
+  // only objects the player really handles (gas mask, gas valve, ...) can be picked and glow when selected.
+  // scene.json marks them with "interactable": true or an action id such as "gas-mask"
+  if (desc.interactable) obj.userData.interactable = desc.interactable;
   obj.position.set(...(desc.pos ?? [0, 0, 0]));
   obj.rotation.y = THREE.MathUtils.degToRad(desc.rotY ?? 0);
   obj.scale.setScalar((desc.scale ?? 1) * (data.kitScale[kit] ?? 1));
@@ -146,7 +149,7 @@ function select(obj) {
   if (selected) setHighlight(selected, false);
   selected = obj;
   if (selected) setHighlight(selected, true);
-  document.getElementById('selected').textContent = selected ? selected.name : '-';
+  document.getElementById('selected').textContent = selected ? selected.name : '-';   // debug panel
 }
 
 const minimap = new Minimap(scene);
@@ -179,7 +182,8 @@ function startStages(i = 0) {
   stages.start(i, player.pos);
 }
 
-// pick the nearest object under the mouse; if it is the ground, walk there
+// pick the nearest object under the mouse. An interactable one is selected; for the ground or any
+// other object (building, road, tree) the player walks to the clicked point on the ground
 function click(mx, my) {
   if (minimap.contains(mx, my)) {             // a click on the minimap: walk there
     walkTarget = minimap.toWorld(mx, my);
@@ -188,20 +192,19 @@ function click(mx, my) {
     return;
   }
   const ray = mouseRay(mx, my, innerWidth, innerHeight, camera);
-  let best = null, bestT = Infinity;
+  let best = null, bestT = rayGround(ray) ?? Infinity;
   for (const it of props) {
     const t = rayAABB(ray, it.box);
     if (t !== null && t < bestT) { best = it.obj; bestT = t; }
   }
-  const tg = rayGround(ray);
-  if (tg !== null && tg < bestT) {
-    walkTarget = ray.at(tg, new THREE.Vector3()).setY(0);
+  if (best?.userData.interactable) {
+    select(best);
+    sound.play('select');
+  } else if (bestT < Infinity) {       // ground, or walk up to a non-interactable object (a wall stops the player)
+    walkTarget = ray.at(bestT, new THREE.Vector3()).setY(0);
     stuck = 0;
     select(null);
     sound.play('move');
-  } else {
-    select(best);
-    sound.play('select');
   }
 }
 
@@ -234,6 +237,7 @@ addEventListener('keydown', (e) => {
   if (ARROWS.has(e.code)) e.preventDefault();            // arrow keys move the player, not the page
   keys.add(e.code);
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
+  if (e.code === 'Backquote' && !e.repeat) hud.hidden = !hud.hidden;   // developer panel
   if (e.code === 'KeyE' && !e.repeat) player.wave();
   if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
   if (e.code === 'Space') { e.preventDefault(); alerts.dismissPhone(); }
@@ -345,6 +349,8 @@ function renderFrame() {
   minimap.render(renderer);                   // HUD, drawn last on top
 }
 
+const hud = document.getElementById('hud');
+hud.hidden = !params.get('debug');            // players never see it; ?debug=1 for development
 const hudFps = document.getElementById('fps');
 const clock = new THREE.Clock();
 let frames = 0, fpsTime = 0;
