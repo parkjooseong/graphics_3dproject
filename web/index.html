@@ -38,6 +38,62 @@
   #ending table { border-collapse: collapse; font-size: 15px; }
   #ending td, #ending th { padding: 6px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); text-align: left; }
   #ending p { margin: 0; opacity: 0.8; }
+  /* alert delivery (alerts.js): phone with the 위급재난문자, broadcast captions, siren flash */
+  #phone { position: fixed; right: 18px; bottom: 18px; height: min(470px, 64vh); aspect-ratio: 9 / 18.5;
+           border-radius: 34px; background: #0d0d0f; padding: 7px; box-sizing: border-box;
+           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 2px #3a3a3e;
+           transform-origin: 100% 100%; transition: transform 0.35s, opacity 0.35s; z-index: 5;
+           font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  #phone[hidden] { display: none; }
+  #phone.ring { animation: buzz 0.5s 6; }
+  @keyframes buzz { 0%, 100% { translate: 0 0; } 20% { translate: -3px 0; } 40% { translate: 3px 0; }
+                    60% { translate: -2px 0; } 80% { translate: 2px 0; } }
+  #phone.read { transform: scale(0.55); opacity: 0.85; }
+  #phone .screen { position: relative; height: 100%; border-radius: 28px; overflow: hidden;
+                   background: linear-gradient(160deg, #3a4f7a, #1e2740 55%, #2b1d3a); color: #fff; }
+  #phone .status { display: flex; justify-content: space-between; padding: 9px 20px 0; font-size: 11px; font-weight: 600; }
+  #phone .status i { font-style: normal; letter-spacing: 1px; }
+  #phone .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+  #phone .galaxy, #phone .iphone { display: none; }
+  #phone[data-style="galaxy"] .galaxy, #phone[data-style="iphone"] .iphone { display: block; }
+  /* Galaxy (One UI) wireless emergency alert: a white card over the dimmed screen */
+  #phone .card { position: absolute; left: 10px; right: 10px; top: 50%; transform: translateY(-50%);
+                 background: #fcfcfc; color: #111; border-radius: 24px; padding: 20px 18px 6px; }
+  #phone .card .hd { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+  #phone .card .hd svg { width: 20px; height: 20px; flex: none; }
+  #phone .card .body { font-size: 13.5px; line-height: 1.5; max-height: 40vh; overflow: auto; word-break: keep-all; }
+  #phone .card .when { font-size: 11.5px; color: #777; margin-top: 10px; }
+  #phone .card .ok { display: block; width: 100%; margin-top: 8px; padding: 12px 0; border: 0; background: none;
+                     color: #1d6fe0; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  /* iPhone: lock screen clock with the alert banner */
+  #phone .lock { text-align: center; margin-top: 26px; }
+  #phone .lock .date { font-size: 12px; opacity: 0.9; }
+  #phone .lock .clock { font-size: 54px; font-weight: 600; line-height: 1.1; letter-spacing: -1px; }
+  #phone .banner { margin: 18px 8px 0; padding: 10px 12px 12px; border-radius: 18px; cursor: pointer;
+                   background: rgba(240, 240, 245, 0.88); color: #111; backdrop-filter: blur(12px); }
+  #phone .banner .hd { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+  #phone .banner .hd .ico { width: 20px; height: 20px; border-radius: 5px; background: #e5e5ea; display: grid; place-items: center; }
+  #phone .banner .hd .ico svg { width: 14px; height: 14px; }
+  #phone .banner .hd .now { margin-left: auto; font-size: 11.5px; color: #666; }
+  #phone .banner .body { font-size: 13px; line-height: 1.42; margin-top: 4px; word-break: keep-all; }
+  #phone .hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 11px; opacity: 0.75; }
+  #caption { position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%); width: min(720px, 56vw);
+             padding: 10px 18px 12px; border-radius: 10px; background: rgba(8, 10, 14, 0.82); color: #fff;
+             font-size: 19px; line-height: 1.45; text-align: center; pointer-events: none; word-break: keep-all; }
+  #caption[hidden] { display: none; }
+  #caption .who { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 12.5px;
+                  color: #ffd35c; font-weight: 700; margin-bottom: 3px; }
+  #caption .who svg { width: 15px; height: 15px; }
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+  #flash.on { animation: siren-flash 8s ease-in-out infinite; }
+  @keyframes siren-flash { 0% { opacity: 0.15; } 62% { opacity: 1; } 100% { opacity: 0.15; } }   /* 5 s up, 3 s down */
+  #flash { box-shadow: inset 0 0 90px 22px rgba(255, 40, 40, 0.55); }
+  #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
+          justify-content: center; gap: 14px; background: rgba(10, 16, 24, 0.86); color: #fff; text-align: center; cursor: pointer; }
+  #gate[hidden] { display: none; }
+  #gate h1 { margin: 0; font-size: 36px; color: #ffd35c; }
+  #gate p { margin: 0; font-size: 16px; line-height: 1.6; opacity: 0.92; }
+  #gate .go { margin-top: 6px; padding: 10px 26px; border-radius: 22px; background: #ffd35c; color: #1b2430; font-weight: 700; }
 </style>
 <script type="importmap">
 {
@@ -52,6 +108,7 @@
 <div id="hud">
   WASD / arrow keys move, Shift sprint, E wave, Enter skip message<br>
   Click: select or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
+  Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임 끄기/켜기<br>
   B colliders, M mute, F12 screenshot<br>
   selected: <b id="selected">-</b> &nbsp; <span id="fps"></span>
 </div>
@@ -61,6 +118,38 @@
   <div class="steps"></div>
 </div>
 <div id="stage-msg" hidden></div>
+<div id="flash"></div>
+<div id="caption" hidden>
+  <div class="who"><svg viewBox="0 0 24 24" fill="#ffd35c"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>민방위 경보 방송</div>
+  <div class="text"></div>
+</div>
+<div id="phone" hidden data-style="galaxy">
+  <div class="screen">
+    <div class="status"><span class="clock"></span><i>LTE &#9646;&#9646;&#9646; 87%</i></div>
+    <div class="galaxy">
+      <div class="dim"></div>
+      <div class="card">
+        <div class="hd"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg>위급재난문자</div>
+        <div class="body"></div>
+        <div class="when"></div>
+        <button class="ok">확인</button>
+      </div>
+    </div>
+    <div class="iphone">
+      <div class="lock"><div class="date">오늘</div><div class="clock"></div></div>
+      <div class="banner ok">
+        <div class="hd"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg></span><b>위급 재난 문자</b><span class="now">지금</span></div>
+        <div class="body"></div>
+      </div>
+      <div class="hint">눌러서 닫기</div>
+    </div>
+  </div>
+</div>
+<div id="gate" hidden>
+  <h1>경보가 바뀌었다</h1>
+  <p>경보는 휴대폰 위급재난문자, 사이렌, 민방위 경보 방송으로 전달됩니다.<br>소리를 켜 주세요. 모든 소리는 화면 자막으로도 나옵니다.</p>
+  <div class="go">클릭하거나 아무 키나 눌러 시작</div>
+</div>
 <div id="ending" hidden>
   <h1>전쟁에서 생존하셨습니다!</h1>
   <table><thead><tr><th>경보</th><th>걸린 시간</th><th>실패</th><th>공식 행동요령</th></tr></thead><tbody></tbody></table>

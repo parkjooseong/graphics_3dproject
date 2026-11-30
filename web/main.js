@@ -11,9 +11,10 @@ import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
 import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
+import { AlertDelivery } from './alerts.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -154,6 +155,11 @@ const minimap = new Minimap(scene);
 const stages = new StageMachine();
 const markers = new PlaceMarkers(scene, stages.places);
 const stageHud = new StageHud(stages);
+// 위급재난문자 + 사이렌 + 민방위 경보 방송 for every alert (alerts.js)
+const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? [] : null });
+stageHud.smsText = (s) => alerts.smsText(s);
+if (alerts.log) window.alertsForTest = alerts;
+if (params.get('phone') === 'iphone') alerts.togglePhoneStyle();
 function teleport([x, z]) {
   player.pos.set(x, 0, z);
   walkTarget = null;
@@ -228,7 +234,10 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'KeyE' && !e.repeat) player.wave();
-  if (e.code === 'KeyM' && !e.repeat) sound.toggleMute();
+  if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
+  if (e.code === 'Space') { e.preventDefault(); alerts.dismissPhone(); }
+  if (e.code === 'KeyP' && !e.repeat) alerts.togglePhoneStyle();
+  if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
   if (e.code === 'Enter') stages.skip();
   if (e.code === 'KeyR' && stages.state === 'ending') startStages(0);
   if (e.code === 'F12') {
@@ -338,7 +347,23 @@ function renderFrame() {
 const hudFps = document.getElementById('fps');
 const clock = new THREE.Clock();
 let frames = 0, fpsTime = 0;
-startStages(THREE.MathUtils.clamp(Number(params.get('stage') ?? 1), 1, stages.stages.length) - 1);   // ?stage=2 starts at 공습경보
+const firstStage = THREE.MathUtils.clamp(Number(params.get('stage') ?? 1), 1, stages.stages.length) - 1;   // ?stage=2 starts at 공습경보
+if (params.get('t') || params.get('nogate')) startStages(firstStage);
+else {
+  // browsers allow sound only after a click or key press, so the first alert waits for one
+  const gate = document.getElementById('gate');
+  gate.hidden = false;
+  const go = async (e) => {
+    if (e.type === 'keydown' && e.code === 'F12') return;
+    removeEventListener('keydown', go, true);
+    gate.removeEventListener('click', go);
+    gate.hidden = true;
+    await sound.listener.context.resume().catch(() => {});
+    startStages(firstStage);
+  };
+  addEventListener('keydown', go, true);
+  gate.addEventListener('click', go);
+}
 updateCamera(0);
 
 if (params.get('t')) {

@@ -69,7 +69,7 @@ export class StageHud {
     machine.on('alert', (s, attempt) => {
       this.root.hidden = false;
       this.title.textContent = attempt > 1 ? `${s.name} (다시 ${attempt - 1})` : s.name;
-      this.sms.textContent = s.alert.sms;
+      this.sms.textContent = this.smsText ? this.smsText(s) : s.alert.sms;   // filled in by alerts.js
       this.root.classList.toggle('siren', s.alert.siren);
       this.hideMsg();
       this.drawSteps();
