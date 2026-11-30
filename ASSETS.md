@@ -1,6 +1,6 @@
 # 에셋 목록과 라이선스
 
-이 팩의 에셋은 던지기 소리 두 개(아래 효과음 표 참고)를 빼면 모두 **CC0 (Creative Commons Zero, public domain)** 입니다.
+이 팩의 에셋은 던지기 소리 두 개(아래 효과음 표 참고)와 프로젝트에서 추가한 대피소 모델 일부(CC BY, 아래 "대피소 모델" 참고)를 빼면 모두 **CC0 (Creative Commons Zero, public domain)** 입니다.
 출처 표기 없이 수정하고, 공개하고, 상업적으로도 쓸 수 있습니다.
 그래도 보고서와 발표 자료에 출처를 적어 주면 좋습니다.
 
@@ -20,6 +20,48 @@
 - 원본 키트에는 FBX, OBJ 형식도 있습니다. 이 팩에는 GLB만 넣었습니다.
 - **Nature Kit 보정:** 원본 GLB는 색 값(baseColorFactor)을 sRGB로 저장하고 metallic을 1로 두어 glTF 규격과 맞지 않습니다. 그대로 쓰면 three.js에서 금속처럼 어둡게 보입니다. 이 팩의 파일은 색 값을 linear로 바꾸고 metallic을 0으로 고친 것입니다. 각 파일의 `asset.extras.p3_fixed`에 그 기록이 있습니다.
 - **크기 단위가 키트마다 다릅니다.** 도로와 상가 키트는 타일 한 장이 1 단위라 배율 8(타일 8 m)을 씁니다. `scene.json`의 `kitScale`이 키트별 기본 배율입니다(캐릭터 키 약 1.7 m 기준).
+
+## 대피소 모델 (프로젝트에서 추가, `assets/models/shelter`, `subway`, `signs`, `supplies`, `kenney-furniture-kit`)
+
+집, 지하 대피소, 상가 위층 실내(`web/interiors.js`)와 지하철 입구(`scene.json`)에 쓰는 모델입니다.
+
+### CC BY (출처 표기 필수)
+
+| 파일 | 원본 | 제작자 | 라이선스 | 받은 곳 |
+|---|---|---|---|---|
+| `shelter/parking_garage.glb` (4.1 MB) | Parking garage [FREE DOWNLOAD] | Idmenthal | CC BY 4.0 | https://sketchfab.com/3d-models/parking-garage-free-download-5310b7d77b70427d936ec4253fff679c |
+| `shelter/bunker_metal_door.glb` (3.6 MB) | Metal door bunker | ittoKubashi7 | CC BY 4.0 | https://sketchfab.com/3d-models/metal-door-bunker-e46c4b1b423b482084170a5fe72acfa6 |
+| `shelter/concrete_stairs.glb` (3.7 MB) | Concrete Stairs | Periltek Games | CC BY 4.0 | https://sketchfab.com/3d-models/concrete-stairs-b552862f1bff4a968fa65da90c6a9e6b |
+| `subway/subway_entrance_small.glb` | Small Subway Entrance | sonik52 | CC BY 4.0 | https://sketchfab.com/3d-models/small-subway-entrance-13ac84e382a046de9ccf066c57d5c6e0 |
+| `signs/exit_sign_lowpoly.glb` | Low poly emergency exit sign | Mckai | CC BY 4.0 | https://sketchfab.com/3d-models/low-poly-emergency-exit-sign-c722867b5bf5457daf598bb3bc68dd24 |
+| `supplies/fire_extinguisher.glb` | Fire Extinguisher | dook | CC BY 3.0 | https://poly.pizza/m/LtrzDvRya9 |
+| `supplies/flashlight.glb` | Flashlight | Robert Ramsay | CC BY 3.0 | https://poly.pizza/m/bJaT8R5j3uD |
+
+- 괄호 안 크기가 큰 세 파일은 대부분 1024x1024 텍스처입니다. 로딩이 느리면 텍스처를 512로 줄이면 됩니다.
+- 모델 파일은 고치지 않았고, 크기와 위치만 코드에서 맞춥니다.
+
+### CC0
+
+| 파일 | 원본 | 제작자 | 받은 곳 |
+|---|---|---|---|
+| `kenney-furniture-kit/*` (벽, 문, 창, 가구 23개) | Furniture Kit | Kenney | https://kenney.nl/assets/furniture-kit |
+| `shelter/bunk_bed.glb` | Bunk Bed | Quaternius | https://poly.pizza/m/XpysaEDXJQ |
+| `shelter/bench.glb` | Bench | Quaternius | https://poly.pizza/m/jLxjFxFRpw |
+| `supplies/backpack.glb` | Backpack | Quaternius | https://poly.pizza/m/2g9Jm7kvIU |
+| `supplies/crate.glb` | Cube Crate | Quaternius | https://poly.pizza/m/YAghI6GBls |
+| `supplies/water_bottle.glb` | Water Bottle | Quaternius | https://poly.pizza/m/KpxDpidn1Z |
+| `supplies/can.glb` | Can | Quaternius | https://poly.pizza/m/YnowJvWqxE |
+| `supplies/first_aid.glb` | First Aid Kit | Quaternius | https://poly.pizza/m/Hp80p6148W |
+
+### 보고서용 출처 문구 (CC BY)
+
+- "Parking garage [FREE DOWNLOAD]" by Idmenthal, licensed under CC BY 4.0, via Sketchfab
+- "Metal door bunker" by ittoKubashi7, licensed under CC BY 4.0, via Sketchfab
+- "Concrete Stairs" by Periltek Games, licensed under CC BY 4.0, via Sketchfab
+- "Small Subway Entrance" by sonik52, licensed under CC BY 4.0, via Sketchfab
+- "Low poly emergency exit sign" by Mckai, licensed under CC BY 4.0, via Sketchfab
+- "Fire Extinguisher" by dook, licensed under CC BY 3.0, via Poly Pizza
+- "Flashlight" by Robert Ramsay, licensed under CC BY 3.0, via Poly Pizza
 
 ## 효과음 (`assets/sounds`)
 
