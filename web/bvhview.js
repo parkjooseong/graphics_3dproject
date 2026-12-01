@@ -5,7 +5,7 @@
 //   K        signs.js with the BVH off / on (every box tested one by one), to compare the counts
 // The boxes of the shown level are coloured by the frustum test against the main camera
 // (bvh.js classifyBox): green = fully in view, orange = crossing the edge, grey = outside (skipped
-// with everything under it). A panel at the bottom left gives the counts per frame.
+// with everything under it). A panel at the bottom left (above the phone button) gives the counts.
 //
 // ?bvhbench=1 runs bvhBench() once after loading: BVH against testing every box, on the same
 // random queries, checking that both give the same answers and timing them (for the report).
@@ -32,7 +32,7 @@ export class BvhView {
 
     this.panel = document.createElement('div');
     this.panel.id = 'bvh-panel';
-    Object.assign(this.panel.style, { position: 'fixed', left: '12px', bottom: '12px', zIndex: 40, display: 'none',
+    Object.assign(this.panel.style, { position: 'fixed', left: '12px', bottom: '64px', zIndex: 40, display: 'none',
       padding: '8px 10px', background: 'rgba(15,18,22,0.82)', color: '#e8ecef', borderRadius: '6px',
       font: '12px/1.5 ui-monospace, Consolas, monospace', whiteSpace: 'pre', pointerEvents: 'none' });
     document.body.append(this.panel);
