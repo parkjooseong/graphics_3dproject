@@ -90,6 +90,8 @@
 | `bark_0..1.wav` | 강아지 짖기 | OpenGameArt "dog barking mono" by HaelDB, 0.49-0.80 s와 1.65-2.03 s 구간 (https://opengameart.org/content/dog-barking-mono) | CC0 (OGA-BY 3.0과 이중 라이선스, CC0 쪽을 따름) |
 | `throw_0..1.wav` | 공 던지기 | earshot 0.4.1 소리 은행 `swish/cane`, `swish/stick`을 코드로 렌더링 (https://github.com/Leonxlnx/earshot) | earshot 코드는 MIT. 녹음이 아니라 코드로 만든 소리 |
 | `explosion_far.mp3` | 먼 곳의 폭발 (전쟁 분위기, 속도와 저역 통과를 매번 다르게) | OpenGameArt "Explosion somewhere far" by pauliuw (https://opengameart.org/content/explosion-somewhere-far) | CC0 |
+| `fire_loop.mp3` | 불타는 차의 불 소리 (24 s 반복, 거리와 방향에 따라 크기와 좌우가 바뀜) | Freesound "Trees and bush burning in a wildfire.OWI.wav" by Legand569, 2-26 s 구간을 mono 96 kbps로 (https://freesound.org/people/legand569/sounds/659951/) | CC0 |
+| `jet_flyby.mp3` | 가끔 머리 위로 지나가는 전투기 (좌우로 이동) | Freesound "Jet Plane Flyby.flac" by qubodup, mono 112 kbps로 (https://freesound.org/people/qubodup/sounds/189446/) | CC0 |
 
 소리는 earshot(소리를 직접 들을 수 없는 AI용 분석 도구)으로 후보를 비교해 골랐습니다. 예: 짖기 구간은 "a dog barking" 일치도 z 3.4와 3.9, 던지기는 "a fast whoosh" z 5.0. 아주 짧은 소리(발소리, 클릭)는 분류 모델이 잘 구별하지 못해 Kenney 원래 분류를 따랐습니다.
 
@@ -124,6 +126,16 @@
 | `assets/hdri/kloofendal_overcast_puresky_1k.hdr` | 흐린 하늘 (전쟁 분위기, web 트랙 환경광) | https://polyhaven.com/a/kloofendal_overcast_puresky |
 | `assets/hdri/venice_sunset_1k.hdr` | 해 질 녘 | https://polyhaven.com/a/venice_sunset |
 | `assets/hdri/studio_small_09_1k.hdr` | 작은 스튜디오 | https://polyhaven.com/a/studio_small_09 |
+
+## 파티클 텍스처 (`assets/textures/particles`)
+
+Kenney Particle Pack 1.1 (https://kenney.nl/assets/particle-pack, CC0)의 `PNG (Transparent)`에서 골라 256 px로 줄이고 2 x 2 아틀라스로 붙였습니다.
+
+| 파일 | 칸 (0 1 / 2 3) | 쓰는 곳 |
+|---|---|---|
+| `smoke_atlas.png` | smoke_01, smoke_02, smoke_04, smoke_07 | 연기 기둥 (atmosphere.js) |
+| `fire_atlas.png` | fire_01, flame_02, flame_05, spark_05 | 불꽃 (0-2), 불티 (3) |
+| `scorch.png` | scorch_02 | 불타는 차 밑 그을음 |
 
 ## PBR 텍스처 (ambientCG, ambientcg.com)
 

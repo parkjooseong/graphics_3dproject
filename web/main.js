@@ -527,7 +527,7 @@ function step(dt) {
   }
   updateCamera(dt);
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
-  atmosphere.update(dt, camera.position, player.pos);
+  atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
