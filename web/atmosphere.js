@@ -225,6 +225,11 @@ export class Atmosphere {
 
     this.nextBoom = 4;
     this.flash = 0;
+    // a recorded far explosion ("Explosion somewhere far" by pauliuw, CC0, OpenGameArt); until it
+    // loads (or if it fails) the rumble is synthesized
+    this.boomBuffer = null;
+    if (audio) fetch('../assets/sounds/explosion_far.mp3').then((r) => r.arrayBuffer())
+      .then((b) => audio.ctx.decodeAudioData(b)).then((buf) => { this.boomBuffer = buf; }).catch(() => {});
   }
 
   respawnEmber(i, anyHeight = false) {
@@ -248,6 +253,19 @@ export class Atmosphere {
     const a = this.audio;
     if (!a?.running || !this.root.visible) return;
     const c = a.ctx, t0 = c.currentTime + 0.8 + Math.random() * 0.8, len = 3;   // sound comes after the light
+    if (this.boomBuffer) {              // the recording, a little slower or faster each time, low-passed by distance
+      const src = c.createBufferSource();
+      src.buffer = this.boomBuffer;
+      src.playbackRate.value = 0.75 + Math.random() * 0.35;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 500 + Math.random() * 700;
+      const g = c.createGain();
+      g.gain.value = 0.35 + Math.random() * 0.3;
+      src.connect(lp).connect(g).connect(a.out);
+      src.start(t0);
+      a.track([src, lp, g], t0 + this.boomBuffer.duration / src.playbackRate.value + 0.1);
+      return;
+    }
     const noise = c.createBufferSource();
     noise.buffer = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
     const d = noise.buffer.getChannelData(0);
