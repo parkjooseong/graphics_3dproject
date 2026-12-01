@@ -269,14 +269,45 @@ const nuclear = new NuclearFlash(scene, renderer, stages, player, { sky, lightin
 const burnt = props.find((q) => q.obj.name === 'sedan' && Math.hypot(q.obj.position.x + 26, q.obj.position.z + 32) < 1);
 const atmosphere = new Atmosphere(scene, { sky, sunDir, audio: alerts.audio,
   carPos: burnt ? [burnt.obj.position.x, burnt.obj.position.z] : undefined });
-if (burnt) burnt.obj.traverse((o) => {             // the burning car is charred
-  if (!o.isMesh) return;
-  o.material = o.material.clone();
-  o.material.color.set(0x1c1816);
-  o.material.map = null;
-  o.material.roughness = 1;
-  o.material.needsUpdate = true;
-});
+if (burnt) char(burnt.obj, 1);                     // the burning car is charred
+// what the fire has reached in town: 2 houses burning from the roof, the 3 ruins still smouldering,
+// burnt trees (some still smoking); the small grass fires are atmosphere.js. None of them is a
+// place a stage sends the player to (home, subway, east shops)
+const at = (name, x, z) => props.find((q) => q.obj.name === name && Math.hypot(q.obj.position.x - x, q.obj.position.z - z) < 1);
+for (const [name, x, z] of [['building-type-g', 48, -27], ['building-type-i', -36, 27]]) {
+  const h = at(name, x, z);
+  if (!h) continue;
+  char(h.obj, 0.85);
+  const top = h.box.max.y, c = h.box.getCenter(new THREE.Vector3());
+  const front = c.z < 0 ? 1 : -1, face = front > 0 ? h.box.max.z : h.box.min.z;   // the side facing the road
+  atmosphere.addFire(c.x - 1.2, c.z + front * 0.8, top * 0.78, 1.3, { smoke: 50, height: 14, light: 7 });   // through the roof
+  atmosphere.addFire(c.x + 1.8, face + front * 0.2, 0.9, 0.7, { smoke: 20, height: 6, scorch: 4 });           // out of a window
+}
+for (const q of props.filter((q) => q.obj.name === 'ruin')) {
+  const c = q.box.getCenter(new THREE.Vector3());
+  char(q.obj, 0.8);
+  atmosphere.addFire(c.x + 0.8, c.z - 0.6, 0.3, 1.0, { smoke: 35, height: 12, scorch: 8, light: 3 });
+}
+for (const [name, x, z, smoke] of [['tree-large', -45.72, -34.84, true], ['tree-large', -17.73, -35.14, false],
+  ['tree-large', 44.4, -35.08, false], ['tree-large', -35.04, 35.51, true], ['tree-large', 53.62, 34.97, false],
+  ['tree-small', -52.6, -23.5, false], ['tree_pineRoundB', -18.48, -6.1, true], ['tree_pineRoundB', 17.25, -10.35, false]]) {
+  const t = at(name, x, z);
+  if (!t) continue;
+  char(t.obj, 1);
+  if (smoke) atmosphere.addFire(x, z, t.box.max.y * 0.5, 0.3, { smoke: 14, height: 9, scorch: 3 });
+}
+// fire-blackened: k = 1 coal-black, less keeps some of the colour
+function char(obj, k) {
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    const black = new THREE.Color(0x1c1816);
+    if (k >= 1) { o.material.color.copy(black); o.material.map = null; }
+    else o.material.color.lerp(black, k);
+    o.material.roughness = 1;
+    o.material.needsUpdate = true;
+  });
+}
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {

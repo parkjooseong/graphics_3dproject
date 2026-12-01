@@ -134,7 +134,7 @@ export class Interactions {
     this.add('radio', [radio.obj], (on) => { radioLed.visible = on; }, {
       did: '라디오를 켰습니다. 방송을 계속 들으며 안내에 따릅니다.',
       info: '라디오: 정전이 되어도 건전지로 민방위 방송을 들을 수 있습니다.',
-      again: '라디오에서 방송이 나오고 있습니다.', sound: 'switch' });
+      again: '라디오에서 방송이 나오고 있습니다.', sound: ['switch', 'radio'] });   // click, then the 찌지직 of tuning in
 
     // gas valve: a yellow gas pipe on the wall beside the stove; open = lever along the pipe,
     // closed = lever across it (as on real 중간 밸브)
@@ -377,7 +377,7 @@ export class Interactions {
     if (this.m.state !== 'running' || !s.actions.includes(it.action)) { this.note(it.info); return; }
     it.done = true;
     it.set(true);
-    this.sound(it.sound, where);
+    for (const role of [].concat(it.sound)) this.sound(role, where);
     this.note(it.did);
     this.m.completeAction(it.action);
   }

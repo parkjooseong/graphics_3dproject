@@ -1,5 +1,6 @@
 // The town at war: a smoky sky with moving clouds, smoke columns from fires far away, a burning car
-// in town, embers in the air, far explosions and a jet now and then:
+// and small grass fires in town (main.js adds burning houses, ruins and burnt trees with addFire),
+// embers in the air, far explosions and a jet now and then:
 //   WarSky      a sphere around the camera drawn with its own shader: a gradient from the hazy
 //               horizon (the `sky` Color, which is also the fog colour, so the town fades into it)
 //               to a dark smoky top, and clouds from fractal value noise (fbm) seen on a plane
@@ -21,6 +22,9 @@ const ZENITH = new THREE.Color('#3f4048');          // smoke-dark top of the sky
 // fires far outside the town (x, z, how big): their smoke columns stand on the horizon
 const FAR_FIRES = [[-95, -80, 1.6], [70, -110, 2.0], [120, 30, 1.3], [-120, 60, 1.5], [20, 120, 1.2]];
 const CAR_FIRE = [-26, -32];                         // the sedan on the road south-west of the plaza (scene.json)
+// small grass fires on the lawns (x, z, how big), each on a black burn mark
+const GRASS_FIRES = [[-13.5, 8.5, 0.6], [15.8, -2.2, 0.55], [-9.8, 12.2, 0.45], [12.5, 12.0, 0.5], [-43.5, -31.0, 0.65],
+                     [24.5, -31.2, 0.55], [45.8, 31.2, 0.65], [-25.0, 31.5, 0.55], [3.0, 31.0, 0.45]];
 const BOOM_EVERY = [7, 16];                          // s between far explosions (random in this range)
 const JET_EVERY = [35, 70];                          // s between jets passing over
 const TEX = '../assets/textures/particles/';
@@ -144,10 +148,11 @@ class Particles {
 
 // one smoke column (and its fire glow) at (x, z); k = how big. maps = { smoke, fire } atlases
 class Fire {
-  constructor(x, z, k, maps, { smoke = 60, height = 60, near = false } = {}) {
-    this.x = x; this.z = z; this.k = k; this.height = height * k;
+  // near fires (in town) stand on y0: the car's bonnet, a roof, the grass
+  constructor(x, z, k, maps, { smoke = 60, height = 60, near = false, y0 = 0.6, flames = 40 } = {}) {
+    this.x = x; this.z = z; this.k = k; this.height = height * k; this.y0 = y0;
     this.smoke = new Particles(smoke, maps.smoke, THREE.NormalBlending, true);
-    this.fire = new Particles(near ? 40 : 8, maps.fire, THREE.AdditiveBlending, true);
+    this.fire = new Particles(near ? flames : 8, maps.fire, THREE.AdditiveBlending, true);
     // flames: tiles 0-2 of the fire atlas (tile 3 is a spark), nearly upright
     for (let i = 0; i < this.fire.n; i++) { this.fire.tile[i] = i % 3; this.fire.rot[i] = (Math.random() - 0.5) * 0.5; }
     this.near = near;
@@ -174,7 +179,7 @@ class Fire {
       // the wind bends the column more the higher it goes; puffs spread out as they rise
       const sx = s.seed[i * 2], sz = s.seed[i * 2 + 1];
       s.pos[i * 3] = this.x + wind[0] * y * 0.5 + sx * (0.4 + a * H * 0.12);
-      s.pos[i * 3 + 1] = y + (this.near ? 1.8 : 0);
+      s.pos[i * 3 + 1] = y + (this.near ? this.y0 + 1.2 * k : 0);
       s.pos[i * 3 + 2] = this.z + wind[1] * y * 0.5 + sz * (0.4 + a * H * 0.12);
       s.size[i] = (this.near ? 1.2 : 9) * k * (0.6 + a * 3.2);
       s.alpha[i] = Math.min(1, a * 8) * (1 - a * a) * (this.near ? 0.75 : 0.95);
@@ -190,10 +195,10 @@ class Fire {
       const a = f.age[i], ang = i * 2.4;
       const r = (this.near ? 0.9 : 2.5) * k * (1 - a);
       f.pos[i * 3] = this.x + Math.cos(ang) * r;
-      f.pos[i * 3 + 1] = (this.near ? 0.7 + a * 2.2 : a * 6 * k);
+      f.pos[i * 3 + 1] = (this.near ? this.y0 + k * (0.1 + a * 2.2) : a * 6 * k);
       f.pos[i * 3 + 2] = this.z + Math.sin(ang) * r;
       f.size[i] = (this.near ? 2.2 : 8) * k * (1 - a * 0.6) * (0.85 + 0.3 * Math.sin(t * 17 + i * 3));
-      f.alpha[i] = (1 - a) * (this.near ? 0.9 : 0.55);
+      f.alpha[i] = (1 - a) * (this.near ? 0.9 * Math.min(1, 0.45 + 0.55 * k) : 0.55);   // small fires: fewer, fainter flames (no white blob)
       f.color.set([1.0, 0.25 + (this.near ? 0.35 : 0.15) * (1 - a), 0.05], i * 3);
     }
     f.commit();
@@ -234,11 +239,17 @@ export class Atmosphere {
     scorch.rotation.x = -Math.PI / 2;
     scorch.position.set(carPos[0], 0.03, carPos[1]);
     this.root.add(scorch);
+    this.maps = maps;
+    this.scorchMap = scorch.material.map;
+    this.near = [new THREE.Vector3(carPos[0], 1, carPos[1])];   // where fires crackle (the loudest one is heard)
+    for (const [x, z, k] of GRASS_FIRES) this.addFire(x, z, 0, k, { smoke: 18, height: 7, scorch: 5 * k + 1.5 });
     for (const f of this.fires) this.root.add(f.group);
     // the burning car lights the road around it (a light that is always there: no shader rebuilds)
     this.carLight = new THREE.PointLight(0xff7a2a, 6, 12, 1.6);
     this.carLight.position.set(carPos[0], 1.2, carPos[1]);
+    this.carLight.userData.base = 5;
     this.root.add(this.carLight);
+    this.lights = [this.carLight];
 
     this.embers = new Particles(120, maps.fire, THREE.AdditiveBlending, true);
     this.embers.tile.fill(3);                           // the spark tile
@@ -261,6 +272,31 @@ export class Atmosphere {
     }
     this.carPos = new THREE.Vector3(carPos[0], 1, carPos[1]);
     this.nextJet = 20;
+  }
+
+  // a fire in town at (x, y, z): a burning house, a ruin, a patch of grass. scorch = size of a
+  // burn mark under it on the ground (0 = none), light = an orange point light that flickers
+  addFire(x, z, y, k, { smoke = 40, height = 10, scorch = 0, light = 0 } = {}) {
+    const f = new Fire(x, z, k, this.maps, { smoke, height, near: true, y0: y, flames: Math.min(40, Math.round(6 + 30 * k * k)) });
+    this.fires.push(f);
+    this.root.add(f.group);
+    this.near.push(new THREE.Vector3(x, y + 1, z));
+    if (scorch) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(scorch, scorch), new THREE.MeshBasicMaterial({
+        map: this.scorchMap, color: 0x000000, transparent: true, opacity: 0.8, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+      m.position.set(x, 0.035, z);
+      this.root.add(m);
+    }
+    if (light) {
+      const l = new THREE.PointLight(0xff7a2a, light, 14, 1.6);
+      l.position.set(x, y + 1.2, z);
+      l.userData.base = light;
+      this.root.add(l);
+      this.lights.push(l);
+    }
+    return f;
   }
 
   // the fire's crackle never stops; its volume and left/right follow the player (update)
@@ -357,7 +393,7 @@ export class Atmosphere {
       return;
     }
     for (const f of this.fires) f.update(dt, this.t, this.wind);
-    this.carLight.intensity = 5 + 2.5 * Math.sin(this.t * 13) * Math.sin(this.t * 7.3);
+    this.lights.forEach((l, i) => { l.intensity = l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
 
     // embers drift up and with the wind around the player
     this.center.copy(pos);
@@ -376,7 +412,8 @@ export class Atmosphere {
 
     // the car fire's crackle: louder near it, panned to its side of the camera
     if (this.fireGain) {
-      const d = this.carPos.distanceTo(pos);
+      let d = Infinity;                                  // the nearest fire is the one heard
+      for (const n of this.near) { const dn = n.distanceTo(pos); if (dn < d) { d = dn; this.carPos.copy(n); } }
       const k = 1 / (1 + Math.max(0, d - 3) / 4);
       this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k : 0, this.audio.ctx.currentTime, 0.1);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camQuat ?? new THREE.Quaternion());
