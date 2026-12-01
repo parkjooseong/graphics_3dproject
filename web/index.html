@@ -210,6 +210,10 @@
   #nuke-prompt .bar i { display: block; height: 100%; background: #ffd35c; transform-origin: left; }
   @keyframes nuke-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.05); } }
   /* entering or leaving a shelter (interiors.js): black fade and a one-line note */
+  /* a town at war: the 3D view a little less colourful and warmer, darker at the edges (atmosphere.js has the sky) */
+  body > canvas { filter: saturate(0.72) sepia(0.12) contrast(1.04); }
+  #war-vignette { position: fixed; inset: 0; pointer-events: none;
+                  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(40, 10, 0, 0.42) 100%); }
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }   /* first in <body>: the HUD stays on top */
   #place-note { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 4; padding: 10px 22px;
                 border-radius: 10px; background: rgba(8, 10, 14, 0.7); color: #fff; font-size: 20px; font-weight: 600;
@@ -249,6 +253,7 @@
 <div id="stage" hidden>
   <div class="row"><span class="name"></span><span class="timer"></span></div>
 </div>
+<div id="war-vignette"></div>
 <div id="stage-msg" hidden></div>
 <div id="result-flash" hidden></div>
 <button id="guide-btn" title="안내 모드 (G)"><svg viewBox="0 0 24 24" fill="none" stroke="#ffc83d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="#ffc83d"/></svg>안내 모드 <b>꺼짐</b><kbd>G</kbd></button>

@@ -20,6 +20,7 @@ import { buildTownSigns, Signs } from './signs.js';
 import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
+import { Atmosphere } from './atmosphere.js';
 import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
@@ -44,21 +45,23 @@ addEventListener('resize', () => {
 });
 
 const data = await (await fetch('../' + (params.get('scene') ?? 'scene.json'))).json();   // ?scene=other.json
-// a hazy sky with a little red in it: a town at war, not a sunny day (the fog fades into the same colour)
-const sky = new THREE.Color('#cdbab4');
+// a town at war: smoky, dusty haze at the horizon (the fog fades into the same colour); the clouds,
+// smoke columns, fires and far explosions are atmosphere.js
+const sky = new THREE.Color('#9d867c');
 scene.background = sky;
-scene.fog = new THREE.FogExp2(sky, 0.012);
+scene.fog = new THREE.FogExp2(sky, 0.014);
 
 // image-based ambient light from an HDRI (Poly Haven, CC0)
 const hdr = await new RGBELoader().loadAsync('../assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr');
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromEquirectangular(hdr).texture;
-scene.environmentIntensity = 0.6;
+scene.environmentIntensity = 0.45;          // less light from a sky full of smoke
 hdr.dispose();
 
 // sun with a shadow camera that follows the player
 const sunDir = new THREE.Vector3(...data.sun.direction).normalize();
-const sun = new THREE.DirectionalLight(new THREE.Color(...data.sun.color), data.sun.intensity * 1.2);
+// the sun through the smoke: weaker and more orange than in the starter scene
+const sun = new THREE.DirectionalLight(new THREE.Color(...data.sun.color).multiply(new THREE.Color(1, 0.82, 0.66)), data.sun.intensity * 1.05);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 });
@@ -248,6 +251,18 @@ if (params.get('mouse')) signs.mouse = params.get('mouse').split(',').map(Number
 // 핵 경보: the flash once the player is outdoors, F to get down, the blast and the fallout (nuclear.js)
 const nuclear = new NuclearFlash(scene, renderer, stages, player, { sky, lighting, audio: alerts.audio,
   flashes: () => alerts.flashes, note: (text) => doors.showNote(text) });
+// the war around the town: cloudy smoky sky, smoke columns, a burning car, embers, far explosions (atmosphere.js)
+const burnt = props.find((q) => q.obj.name === 'sedan' && Math.hypot(q.obj.position.x + 26, q.obj.position.z + 32) < 1);
+const atmosphere = new Atmosphere(scene, { sky, sunDir, audio: alerts.audio,
+  carPos: burnt ? [burnt.obj.position.x, burnt.obj.position.z] : undefined });
+if (burnt) burnt.obj.traverse((o) => {             // the burning car is charred
+  if (!o.isMesh) return;
+  o.material = o.material.clone();
+  o.material.color.set(0x1c1816);
+  o.material.map = null;
+  o.material.roughness = 1;
+  o.material.needsUpdate = true;
+});
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
@@ -353,6 +368,7 @@ function updateCamera(dt) {
   camera.lookAt(cam.target);
   camera.updateMatrixWorld();
   lighting.apply(room);
+  atmosphere.setIndoor(!!room);
   cutaway(interiors.walls, room, camera.position);   // lower the walls in front of the camera
   updateExitTags(interiors.exitTags, player.pos);
   // keep the shadow camera centred on the player
@@ -511,6 +527,7 @@ function step(dt) {
   }
   updateCamera(dt);
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
+  atmosphere.update(dt, camera.position, player.pos);
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
