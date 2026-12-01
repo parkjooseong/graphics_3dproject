@@ -1,8 +1,9 @@
 // Alert stages and the state machine that runs them in order.
 //   경계 -> 공습 -> 화생방 -> 핵 -> 해제 -> survival ending
 // Each stage has a time limit. Entering the target place clears it (later: also the
-// required actions). Timing out or entering a wrong place fails it: the right answer
-// and the reason are shown in one line, then the same stage starts again from its alert.
+// required actions). Timing out or entering a wrong place fails it: the game stops on a red
+// screen with the reason, then the same stage starts again from its alert (the answer stays
+// on screen for a few seconds after the restart).
 //
 // The machine knows nothing about three.js or the DOM. Other parts (HUD, alert
 // delivery, guide mode, quiz) listen to its events:
@@ -10,10 +11,13 @@
 //   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert);
 //                                it also stops while the phone fills the screen (reading)
 //   clear(stage, record)         target reached and every action done
-//   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing' | 'flash', place, title, line }
+//   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'flash', place, title, line }
 //                                ('flash' = did not get down when the nuclear flash came: nuclear.js)
 //                                (title = what went wrong, line = the answer and its reason)
-//   restart(stage)               the failed stage starts again (player goes back to stage.spawn)
+//   restart(stage, info)         the failed stage starts again (player goes back to stage.spawn)
+//   blocked(stage, carry)        the player tried to leave a room without what the stage needs from it
+//                                (생존가방, 방독면): the door stays shut, it counts as a mistake ('missing'),
+//                                and the player can still go back and take it
 //   ending(records)              all stages cleared (then the after-quiz and the result screen: quiz.js)
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
 //   action(stage, id)            a required action was done (actions.js)
@@ -22,8 +26,8 @@ import { ELEVATOR, ROOMS } from './layout.js';
 
 export const REGION = '한빛시 지역';  // the (made-up) town named in the 문자 and 방송
 export const TIME_LIMIT = 60;       // seconds per stage
-export const CLEAR_PAUSE = 3;       // seconds the success line stays before the next alert
-export const FAIL_PAUSE = 5;        // seconds the answer line stays before the restart
+export const CLEAR_PAUSE = 3;       // seconds of the success screen before the next alert
+export const FAIL_PAUSE = 2;        // seconds of the red failure screen (everything stops) before the restart
 
 // Things to do on the way or after arriving (actions.js has the objects). The HUD shows the
 // ones already done and how many are left.
@@ -103,7 +107,7 @@ export const STAGES = [
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
     actions: ['survival-bag'],
-    // leaving the house without the bag fails the stage
+    // trying to leave the house without the bag: the door stays shut (a mistake), go back for it
     carry: [{ action: 'survival-bag', leave: 'home', title: '생존가방을 챙기지 않았습니다!',
               why: '대피할 때는 물, 비상식량, 손전등, 구급약이 든 생존가방을 챙깁니다.' }],
     guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하세요.',
@@ -237,6 +241,7 @@ export class StageMachine {
     this.held = this.holdOnAlert;   // alert delivery calls releaseTimer() after the key broadcast
     this.arrived = false;
     this.done = new Set();
+    this.warned = new Set();      // carry items the player already tried to leave without (leaving())
     this.inside = pos ? this.placesAt(pos) : new Set();
     this.emit('alert', this.stage, this.records[i].fails.length + 1);
   }
@@ -250,12 +255,17 @@ export class StageMachine {
   }
 
   // the player is about to leave `room` (a shelter's exit ring). A stage that needs something taken
-  // along (생존가방, 방독면) fails if it is still missing; returns true then (the player stays inside)
+  // along (생존가방, 방독면) keeps the door shut while it is still missing: returns true then (the
+  // player stays inside and can go back for it). The first time in a try counts as a mistake
   leaving(room) {
     if (this.state !== 'running') return false;
     const c = (this.stage.carry ?? []).find((x) => x.leave === room && !this.done.has(x.action));
     if (!c) return false;
-    this.fail({ kind: 'missing', place: room, title: `${c.title} ${c.why}`, line: this.stage.answer });
+    if (!this.warned.has(c.action)) {
+      this.warned.add(c.action);
+      this.records[this.index].fails.push({ kind: 'missing', place: room, at: this.timeLimit - this.timeLeft });
+    }
+    this.emit('blocked', this.stage, c);
     return true;
   }
 
@@ -301,6 +311,7 @@ export class StageMachine {
   fail(info) {
     this.records[this.index].fails.push({ kind: info.kind, place: info.place, at: this.timeLimit - this.timeLeft });
     this.state = 'failed';
+    this.failInfo = info;
     this.pause = FAIL_PAUSE;
     this.emit('fail', this.stage, info);
   }
@@ -315,7 +326,7 @@ export class StageMachine {
 
   next(pos) {
     if (this.state === 'failed') {
-      this.emit('restart', this.stage);
+      this.emit('restart', this.stage, this.failInfo);
       this.start(this.index, { x: this.stage.spawn[0], z: this.stage.spawn[1] });
     } else if (this.index + 1 < this.stages.length) {
       this.start(this.index + 1, pos);

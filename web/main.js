@@ -44,7 +44,8 @@ addEventListener('resize', () => {
 });
 
 const data = await (await fetch('../' + (params.get('scene') ?? 'scene.json'))).json();   // ?scene=other.json
-const sky = new THREE.Color('#b8d6f7');
+// a hazy sky with a little red in it: a town at war, not a sunny day (the fog fades into the same colour)
+const sky = new THREE.Color('#cdbab4');
 scene.background = sky;
 scene.fog = new THREE.FogExp2(sky, 0.012);
 
@@ -223,6 +224,11 @@ function teleport([x, z], note = '') {
   if (note !== null) doors.flash(note);       // a (re)started stage fades in from black
 }
 stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts again from its alert
+// leaving the house without the 생존가방 (or the shelter without the 방독면): the door stays shut, go back for it
+stages.on('blocked', (s, c) => { doors.showNote(`${c.title} ${c.why} 돌아가서 챙기세요.`); alerts.audio.jingle('bad', 0.08); });
+// a cleared stage: the character waves while the 통과! screen shows (stageview.js); a failed one: a low tune
+stages.on('clear', () => { player.wave(); alerts.audio.jingle('ok'); });
+stages.on('fail', () => alerts.audio.jingle('bad'));
 // guide mode (G or the button): a path to the next thing to do and the full list of actions (guide.js).
 // Off by default: normal play gives only the 문자, the broadcast and the number of actions left
 const guide = new Guide(scene, stages, actions, colliders, markers);
@@ -324,12 +330,15 @@ function useNearest() {
 }
 
 // ------------------------------------------------------------ follow camera
-const cam = { yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0), pitch: 0.35, dist: 9,
+// pitch = outdoors; indoors the camera keeps its own pitch (pitchIn, starts higher so it stays over
+// the room), and a vertical drag changes the one in use
+const cam = { yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0), pitch: 0.35, pitchIn: 0.75, dist: 9,
               target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) };
 if (params.get('cam')) {
   const [y, pt, r] = params.get('cam').split(',').map(Number);
   Object.assign(cam, { yaw: THREE.MathUtils.degToRad(y), pitch: pt, dist: r });
 }
+const phoneEye = new THREE.Vector3(), phoneLook = new THREE.Vector3();
 const camForward = () => new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
 function updateCamera(dt) {
   const goal = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
@@ -338,11 +347,19 @@ function updateCamera(dt) {
   // (a ?cam= test view keeps its own numbers)
   const room = roomAt(player.pos.x, player.pos.z), near = room && !params.get('cam');
   const dist = near ? Math.min(cam.dist, 7) : cam.dist;
-  const pitch = near ? Math.max(cam.pitch, 0.75) : cam.pitch;
+  const pitch = near ? cam.pitchIn : cam.pitch;
   const cp = Math.cos(pitch);
   camera.position.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp)
     .multiplyScalar(dist).add(cam.target);
-  camera.lookAt(cam.target);
+  const look = cam.target.clone();
+  if (phoneCall.zoom > 0) {           // the phone is out: move in over the shoulder toward it (phonecall.js)
+    const z = phoneCall.zoom, k = z * z * (3 - 2 * z);   // smoothstep
+    phoneCall.closeUp(phoneEye, phoneLook);
+    camera.position.lerp(phoneEye, k);
+    look.lerp(phoneLook, k);
+  }
+  phoneCall.hideHead(camera.position);   // the camera inside the head: hide it
+  camera.lookAt(look);
   camera.updateMatrixWorld();
   lighting.apply(room);
   cutaway(interiors.walls, room, camera.position);   // lower the walls in front of the camera
@@ -392,7 +409,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   dragged += Math.abs(e.movementX) + Math.abs(e.movementY);
   if (dragged >= CLICK_PIXELS) {
     cam.yaw -= e.movementX * 0.005;
-    cam.pitch = THREE.MathUtils.clamp(cam.pitch + e.movementY * 0.005, 0.05, 1.35);
+    if (roomAt(player.pos.x, player.pos.z)) cam.pitchIn = THREE.MathUtils.clamp(cam.pitchIn + e.movementY * 0.005, 0.3, 1.35);
+    else cam.pitch = THREE.MathUtils.clamp(cam.pitch + e.movementY * 0.005, 0.05, 1.35);
   }
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
@@ -457,6 +475,13 @@ if (params.get('soundlog')) sound.log = [];
 function step(dt) {
   simT += dt;
   sound.time = simT;
+  if (stages.state === 'failed') {    // a failed stage: everything stops under the red screen until the restart
+    doors.update(dt, player.pos);       // (a fade that was running still finishes)
+    stages.update(dt, player.pos);
+    if (stages.state !== 'failed') updateCamera(1);   // restarted: the camera jumps to the spawn
+    stageHud.update();
+    return;
+  }
   if (demo) demoStep(simT, dt);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const before = player.pos.clone();
@@ -464,7 +489,8 @@ function step(dt) {
   const still = doors.locked || nuclear.lockMove;      // no walking while the screen goes black or lying down
   if (still) walkTarget = null;
   const reading = phoneCall.lockMove;                   // the character stops to read the 문자 (a demo walk waits)
-  player.update(dt, still || reading ? new THREE.Vector3() : moveInput(), sprint);
+  const cheering = stages.state === 'cleared';          // the 통과! screen: the character stops and waves
+  player.update(dt, still || reading || cheering ? new THREE.Vector3() : moveInput(), sprint);
   player.pos.y = floorHeight(player.pos.x, player.pos.z);   // 0 except on the lobby stairs
   nuclear.update(dt, player.pos);                       // after the height: lying down lifts the body a little
   updateElevator(dt, player.pos);

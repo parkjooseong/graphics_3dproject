@@ -58,6 +58,25 @@
   #stage-msg b { display: block; font-size: 15px; opacity: 0.9; margin-bottom: 2px; }
   #stage-msg.ok { background: rgba(35, 120, 70, 0.92); }
   #stage-msg.bad { background: rgba(170, 40, 40, 0.92); }
+  /* a cleared stage: big 통과! with confetti; a failed one: red screen over the stopped game (stageview.js) */
+  #result-flash { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
+                  pointer-events: none; overflow: hidden; }
+  #result-flash[hidden] { display: none; }
+  #result-flash.bad { background: rgba(200, 20, 20, 0.42); animation: fail-in 0.25s ease-out; }
+  #result-flash .card { padding: 22px 40px 24px; border-radius: 18px; color: #fff; text-align: center; max-width: min(720px, 86vw);
+                        word-break: keep-all; animation: card-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  #result-flash.ok .card { background: rgba(28, 120, 66, 0.9); box-shadow: 0 0 60px rgba(120, 255, 170, 0.45); }
+  #result-flash.bad .card { background: rgba(110, 12, 12, 0.88); box-shadow: 0 0 60px rgba(0, 0, 0, 0.35); }
+  #result-flash .big { font-size: 54px; font-weight: 800; letter-spacing: 2px; text-shadow: 0 3px 12px rgba(0, 0, 0, 0.35); }
+  #result-flash.ok .big { color: #ffe27a; }
+  #result-flash .sub { margin-top: 6px; font-size: 21px; font-weight: 700; line-height: 1.45; }
+  #result-flash .small { margin-top: 8px; font-size: 15px; opacity: 0.85; line-height: 1.45; }
+  #result-flash .confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px;
+                            animation: confetti-fall linear forwards; }
+  @keyframes confetti-fall { from { transform: translate(0, 0) rotate(0); opacity: 1; }
+                             to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); opacity: 0.8; } }
+  @keyframes card-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes fail-in { from { opacity: 0; } to { opacity: 1; } }
   /* before / after quiz and the result screen (quiz.js) */
   #quiz { position: fixed; inset: 0; z-index: 11; display: flex; align-items: center; justify-content: center;
           padding: 20px; background: rgba(10, 16, 24, 0.86); color: #fff; }
@@ -183,6 +202,7 @@
   #nuke-prompt.soft { animation: none; }
   #nuke-prompt[hidden] { display: none; }
   #nuke-prompt h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: 1px; }
+  #nuke-prompt p { margin: 0 0 10px; font-size: 15px; opacity: 0.92; }
   #nuke-prompt button { padding: 8px 22px; border: 0; border-radius: 20px; background: #ffd35c; color: #1b2430;
                         font-size: 18px; font-weight: 700; cursor: pointer; }
   #nuke-prompt kbd { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.2); font-family: inherit; }
@@ -230,12 +250,13 @@
   <div class="row"><span class="name"></span><span class="timer"></span></div>
 </div>
 <div id="stage-msg" hidden></div>
+<div id="result-flash" hidden></div>
 <button id="guide-btn" title="안내 모드 (G)"><svg viewBox="0 0 24 24" fill="none" stroke="#ffc83d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="#ffc83d"/></svg>안내 모드 <b>꺼짐</b><kbd>G</kbd></button>
 <div id="checklist" hidden><div class="hd">할 일</div><ul></ul></div>
 <div id="use-tip" hidden></div>
 <div id="flash"></div>
 <div id="nuke-flash"></div>
-<div id="nuke-prompt" hidden><h2>섬광!</h2><button>엎드리기<kbd>F</kbd></button><div class="bar"><i></i></div></div>
+<div id="nuke-prompt" hidden><h2>섬광!</h2><p>몇 초 뒤 폭풍과 파편이 날아옵니다. 그 자리에 바로 엎드리세요</p><button>엎드리기<kbd>F</kbd></button><div class="bar"><i></i></div></div>
 <div id="place-note" hidden></div>
 <div id="caption" hidden>
   <div class="who"><svg viewBox="0 0 24 24" fill="#ffd35c"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>민방위 경보 방송</div>
