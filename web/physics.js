@@ -5,6 +5,7 @@
 //   { type: 'box', lo: [x, z], hi: [x, z], height }      from an AABB (houses, cars, fences)
 //   { type: 'circle', c: [x, z], r, height }            a trunk (trees)
 import * as THREE from 'three';
+import { BVH } from './bvh.js';
 
 // models that never block anyone (flat or tiny)
 const SKIP = ['flower', 'grass', 'plant', 'mushroom', 'path', 'driveway', 'ground', 'lily', 'crop', 'road', 'tile'];
@@ -22,9 +23,44 @@ export function makeCollider(name, box, pos) {
 
 // Move a circle (pos.xz, radius) out of every collider. Sliding along walls comes
 // for free: only the component into the wall is removed.
-export function pushOut(pos, radius, colliders) {
+//
+// Broad phase with a BVH (bvh.js): the colliders' boxes are put in a tree once (again when more
+// colliders are added), and only those whose box overlaps a square around the player (grown by
+// SLACK, since each push moves the circle a little) go to the exact test below. They are tested
+// in their original order, so the result is the same as testing all of them (?bvhbench=1 checks).
+// brute = true tests every collider, for that comparison.
+const SLACK = 0.5;                              // m, more than one push moves the player in a frame
+const trees = new WeakMap();                    // colliders array -> { n, bvh, hits }
+const query = { min: new THREE.Vector3(0, -Infinity, 0), max: new THREE.Vector3(0, Infinity, 0) };
+
+export function colliderBox(c) {
+  return c.type === 'box'
+    ? { min: new THREE.Vector3(c.lo[0], 0, c.lo[1]), max: new THREE.Vector3(c.hi[0], c.height, c.hi[1]) }
+    : { min: new THREE.Vector3(c.c[0] - c.r, 0, c.c[1] - c.r), max: new THREE.Vector3(c.c[0] + c.r, c.height, c.c[1] + c.r) };
+}
+
+export function colliderTree(colliders) {
+  let t = trees.get(colliders);
+  if (!t || t.n !== colliders.length) {
+    t = { n: colliders.length, bvh: new BVH(colliders.map(colliderBox)), hits: [] };
+    trees.set(colliders, t);
+  }
+  return t.bvh;
+}
+
+export function pushOut(pos, radius, colliders, brute = false) {
   let px = pos.x, pz = pos.z;
-  for (const c of colliders) {
+  let n = colliders.length, hits = null;
+  if (!brute) {
+    const bvh = colliderTree(colliders);
+    const r = radius + SLACK;
+    query.min.x = px - r; query.max.x = px + r;
+    query.min.z = pz - r; query.max.z = pz + r;
+    hits = bvh.overlap(query, trees.get(colliders).hits).sort((a, b) => a - b);
+    n = hits.length;
+  }
+  for (let k = 0; k < n; k++) {
+    const c = colliders[hits ? hits[k] : k];
     if (c.type === 'box') {
       const qx = Math.min(Math.max(px, c.lo[0]), c.hi[0]);   // closest point of the box
       const qz = Math.min(Math.max(pz, c.lo[1]), c.hi[1]);
@@ -35,10 +71,10 @@ export function pushOut(pos, radius, colliders) {
         px = qx + (dx / dist) * radius; pz = qz + (dz / dist) * radius;
       } else {                                  // centre inside: leave by the nearest side
         const gaps = [px - c.lo[0], c.hi[0] - px, pz - c.lo[1], c.hi[1] - pz];
-        const k = gaps.indexOf(Math.min(...gaps));
-        if (k === 0) px = c.lo[0] - radius;
-        else if (k === 1) px = c.hi[0] + radius;
-        else if (k === 2) pz = c.lo[1] - radius;
+        const g = gaps.indexOf(Math.min(...gaps));
+        if (g === 0) px = c.lo[0] - radius;
+        else if (g === 1) px = c.hi[0] + radius;
+        else if (g === 2) pz = c.lo[1] - radius;
         else pz = c.hi[1] + radius;
       }
     } else {
@@ -71,8 +107,8 @@ export function mouseRay(mx, my, width, height, camera) {
 //     tNear = max(t1x, t1y, t1z),  tFar = min(t2x, t2y, t2z)
 // The ray misses when tNear > tFar (the slabs never overlap) or tFar < 0 (the box is behind).
 // A ray parallel to an axis (d = 0) is inside that slab for every t, or for none.
-// Only 6 subtractions, 3 divisions and comparisons per box: cheap enough to test every
-// sign and every building box each frame (signs.js).
+// Only 6 subtractions, 3 divisions and comparisons per box. signs.js runs it on the nodes of a BVH
+// over the building boxes (bvh.js), so most buildings are never tested one by one.
 export const slabStats = { tests: 0 };        // tests since the last reset (debug panel)
 const slabHit = { near: 0, far: 0 };
 // { near, far } (near < 0 when the ray starts inside the box), or null. The object is reused.
