@@ -8,7 +8,7 @@
 // The machine knows nothing about three.js or the DOM. Other parts (HUD, alert
 // delivery, guide mode, quiz) listen to its events:
 //   alert(stage, attempt)        a stage starts (first time or after a failure)
-//   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert);
+//   timer(stage)                 the countdown starts (if holdOnAlert: when the player first closes the 문자);
 //                                it also stops while the phone fills the screen (reading)
 //   clear(stage, record)         target reached and every action done
 //   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'flash', place, title, line }
@@ -60,7 +60,7 @@ export const PLACES = {
 // alert = how the stage reaches the player (alerts.js):
 //   sms        위급재난문자 text, real style "[행정안전부] 오늘 14:05 ○○지역에 경계경보 발령. ..."
 //   broadcast  민방위 경보 방송 up to the key instruction, one sentence per line, in the order of
-//              the official 방송문안; the stage timer waits until it is heard (Enter starts it now)
+//              the official 방송문안
 //   siren      공습 and 핵: 파상음 1분 between `broadcast` and `after`
 //   after      the rest of the broadcast, heard while the timer runs
 //   repeat     broadcast + after once more from the start (경보해제)
@@ -238,7 +238,7 @@ export class StageMachine {
     this.timeLeft = this.timeLimit;
     this.frozen = false;
     this.reading = false;
-    this.held = this.holdOnAlert;   // alert delivery calls releaseTimer() after the key broadcast
+    this.held = this.holdOnAlert;   // phonecall.js calls releaseTimer() when the 문자 is first closed
     this.arrived = false;
     this.done = new Set();
     this.warned = new Set();      // carry items the player already tried to leave without (leaving())

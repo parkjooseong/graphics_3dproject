@@ -338,7 +338,6 @@ if (params.get('cam')) {
   const [y, pt, r] = params.get('cam').split(',').map(Number);
   Object.assign(cam, { yaw: THREE.MathUtils.degToRad(y), pitch: pt, dist: r });
 }
-const phoneEye = new THREE.Vector3(), phoneLook = new THREE.Vector3();
 const camForward = () => new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
 function updateCamera(dt) {
   const goal = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
@@ -351,15 +350,7 @@ function updateCamera(dt) {
   const cp = Math.cos(pitch);
   camera.position.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp)
     .multiplyScalar(dist).add(cam.target);
-  const look = cam.target.clone();
-  if (phoneCall.zoom > 0) {           // the phone is out: move in over the shoulder toward it (phonecall.js)
-    const z = phoneCall.zoom, k = z * z * (3 - 2 * z);   // smoothstep
-    phoneCall.closeUp(phoneEye, phoneLook);
-    camera.position.lerp(phoneEye, k);
-    look.lerp(phoneLook, k);
-  }
-  phoneCall.hideHead(camera.position);   // the camera inside the head: hide it
-  camera.lookAt(look);
+  camera.lookAt(cam.target);
   camera.updateMatrixWorld();
   lighting.apply(room);
   cutaway(interiors.walls, room, camera.position);   // lower the walls in front of the camera
