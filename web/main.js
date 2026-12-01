@@ -7,7 +7,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Animator, Player, headingOf } from './actors.js';
 import { makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
-import { Minimap, RANGE, SIZE } from './minimap.js';
+import { Minimap } from './minimap.js';
 import { Sound } from './sound.js';
 import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
@@ -19,9 +19,10 @@ import { Guide } from './guide.js';
 import { buildTownSigns, Signs } from './signs.js';
 import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
+import { PhoneCall } from './phonecall.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide, bench, mouse, quiz, finish
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, phonehold, debug, at, guide, bench, mouse, quiz, finish
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -138,10 +139,13 @@ for (const c of colliders) {
 }
 scene.add(colliderView);
 
-// ------------------------------------------------------------ picking and click-to-move
-let selected = null;        // picked object
-let walkTarget = null;      // click-to-move goal on the ground
-let using = null;           // interactable the player walks up to; used once within REACH
+// ------------------------------------------------------------ picking and using objects
+// The player walks up to an object with the keys; the nearest interactable object within REACH
+// glows and a prompt shows, and Space or a click on it uses it. (walkTarget and using are only
+// for the scripted demos, which walk the player around.)
+let selected = null;        // the object in reach (glows)
+let walkTarget = null;      // scripted demo: walk to this point on the ground
+let using = null;           // scripted demo: walk up to this interactable and use it
 let stuck = 0;
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.3, 24),
   new THREE.MeshBasicMaterial({ color: 0x33ff66 }));
@@ -178,16 +182,20 @@ const stages = new StageMachine();
 // the things each stage asks for (radio, gas valve, 방독면, 생존가방, windows, ventilation): actions.js
 const actions = new Interactions(scene, stages, interiors, player);
 props.push(...actions.pickables);
+const useTip = document.getElementById('use-tip');
 colliders.push(...actions.colliders);
 const markers = new PlaceMarkers(scene, stages.places);
 const stageHud = new StageHud(stages);
 // 위급재난문자 + 사이렌 + 민방위 경보 방송 for every alert (alerts.js)
 const alerts = new AlertDelivery(stages, sound, { log: params.get('alertlog') ? [] : null,
   holdTimer: !params.get('t') });   // test mode (?t) keeps the old fixed 60 s from the alert
-stageHud.smsText = (s) => alerts.smsText(s);
 actions.sound = (role, pos) => sound.play(role, pos);
 if (alerts.log) window.alertsForTest = alerts;
 if (params.get('phone') === 'iphone') alerts.togglePhoneStyle();
+// every alert: the phone rings in the character's hand, then the 문자 fills the screen (phonecall.js).
+// Test runs (?t) close it by themselves after a second unless ?phonehold=1
+const phoneCall = new PhoneCall(stages, alerts, player, camera,
+  { autoClose: params.get('t') && !params.get('phonehold') ? 1 : null });
 // entrances and exits: fade to black, move the player, fade back in (interiors.js)
 const doors = new Doorways((to, door, leaving) => {
   const away = new THREE.Vector3(to[0] - door[0], 0, to[1] - door[1]);   // face into the room / away from the door
@@ -204,6 +212,7 @@ doors.canUse = (z) => {
   return !z.elevator || !['running', 'failed'].includes(stages.state) || !stages.stage.wrong.some((w) => w.place === 'elevator');
 };
 actions.note = (text) => doors.showNote(text);
+stageHud.note = (text) => doors.showNote(text);
 function teleport([x, z], note = '') {
   player.pos.set(x, floorHeight(x, z), z);
   walkTarget = null;
@@ -265,35 +274,50 @@ function playAgain() {
 endingEl.querySelector('.again').onclick = playAgain;
 endingEl.querySelector('.save').onclick = () => result && saveResult(result);
 
-// pick the nearest object under the mouse. An interactable one is selected and the player walks up
-// to it and uses it (actions.js); for the ground or any other object (building, road, tree) the
-// player walks to the clicked point on the ground
-function click(mx, my) {
-  if (minimap.contains(mx, my)) {             // a click on the minimap: walk there
-    walkTarget = minimap.toWorld(mx, my);
-    stuck = 0;
-    sound.play('move');
-    return;
+// the interactable object nearest to the player within REACH; one in front of the player wins
+// over one behind (the windows of the upper floor stand close together)
+function inReach() {
+  const fwd = new THREE.Vector3(Math.sin(player.obj.rotation.y), 0, Math.cos(player.obj.rotation.y));
+  let best = null, bestScore = Infinity;
+  for (const it of actions.pickables) {
+    const d = groundDistance(player.pos, it.box);
+    if (d > REACH) continue;
+    const to = it.box.getCenter(new THREE.Vector3()).sub(player.pos).setY(0);
+    const score = d + (to.lengthSq() > 1e-6 && to.normalize().dot(fwd) < 0 ? 0.6 : 0);
+    if (score < bestScore) { best = it; bestScore = score; }
   }
+  return best;
+}
+function useObject(it) {
+  walkTarget = null;
+  using = null;
+  player.lookAt = it.box.getCenter(new THREE.Vector3());
+  actions.use(it.obj);
+}
+
+// the nearest object under the mouse. An interactable one within reach is used, one further
+// away only says to come closer. Clicking the ground does nothing (no click-to-move)
+function pick(mx, my) {
   const ray = mouseRay(mx, my, innerWidth, innerHeight, camera);
   let best = null, bestT = rayGround(ray) ?? Infinity;
   for (const it of props) {
     const t = rayAABB(ray, it.box);
-    if (t !== null && t < bestT) { best = it.obj; bestT = t; }
+    if (t !== null && t < bestT) { best = it; bestT = t; }
   }
-  if (best?.userData.interactable) {
-    select(best);
-    sound.play('select');
-    using = props.find((it) => it.obj === best);
-    walkTarget = groundDistance(player.pos, using.box) <= REACH ? null : approachPoint(player.pos, using.box);
-    stuck = 0;
-  } else if (bestT < Infinity) {       // ground, or walk up to a non-interactable object (a wall stops the player)
-    walkTarget = ray.at(bestT, new THREE.Vector3()).setY(0);
-    stuck = 0;
-    using = null;
-    select(null);
-    sound.play('move');
-  }
+  return best?.obj.userData.interactable ? best : null;
+}
+function click(mx, my) {
+  if (phoneCall.isOpen || doors.locked) return;
+  const it = pick(mx, my);
+  if (!it) return;
+  if (groundDistance(player.pos, it.box) <= REACH) useObject(it);
+  else doors.showNote('조금 더 가까이 가서 사용하세요.');
+}
+// Space: use the object in reach
+function useNearest() {
+  if (phoneCall.isOpen || doors.locked || nuclear.lockMove) return;
+  const it = inReach();
+  if (it) useObject(it);
 }
 
 // ------------------------------------------------------------ follow camera
@@ -339,8 +363,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !e.repeat) player.wave();
   if (e.code === 'KeyF' && !e.repeat && nuclear.getDown()) { walkTarget = null; using = null; }   // 핵 경보 섬광: 엎드리기
   if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
-  if (e.code === 'Space') { e.preventDefault(); alerts.dismissPhone(); }
-  if (e.code === 'KeyP' && !e.repeat) alerts.togglePhoneStyle();
+  if (e.code === 'Space') {                    // close the big 문자, else use the object in reach
+    e.preventDefault();
+    if (!e.repeat) phoneCall.isOpen ? phoneCall.close() : useNearest();
+  }
+  if (e.code === 'KeyP' && !e.repeat) phoneCall.toggle();          // the 문자 again
+  if (e.code === 'KeyI' && !e.repeat) alerts.togglePhoneStyle();   // Galaxy / iPhone look
+  if (e.code === 'KeyC' && !e.repeat) doors.showNote(alerts.toggleCaptions() ? '방송 자막을 켰습니다.' : '방송 자막을 껐습니다.');
   if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
   if (e.code === 'Enter') stages.skip();
   if (e.code === 'KeyR' && !endingEl.hidden) playAgain();
@@ -392,14 +421,15 @@ function demoStep(t, dt) {
   while (demo.length && demo[0].t <= t) {
     const e = demo.shift();
     if (e.walk) { walkTarget = new THREE.Vector3(e.walk[0], 0, e.walk[1]); stuck = 0; }
-    if (e.click) {
+    if (e.click) {                                      // walk up to the object at that point and use it
       const c = new THREE.Vector3(...e.click).project(camera);
-      click((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight);
+      using = pick((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight);
+      if (using) {
+        walkTarget = groundDistance(player.pos, using.box) <= REACH ? null : approachPoint(player.pos, using.box);
+        stuck = 0;
+      }
     }
-    if (e.mapclick) {                                   // click the minimap where that ground point is drawn
-      const r = minimap.rect(), [x, z] = e.mapclick;
-      click(r.left + (x - player.pos.x + RANGE) / (2 * RANGE) * SIZE, r.top + (z - player.pos.z + RANGE) / (2 * RANGE) * SIZE);
-    }
+    if (e.mapclick) { walkTarget = new THREE.Vector3(e.mapclick[0], 0, e.mapclick[1]); stuck = 0; }   // walk there
     if (e.cam) {
       camGoal = [THREE.MathUtils.degToRad(e.cam[0]), e.cam[1], e.cam[2]];
       if (e.cut) [cam.yaw, cam.pitch, cam.dist] = camGoal;
@@ -430,21 +460,25 @@ function step(dt) {
   doors.update(dt, player.pos);
   const still = doors.locked || nuclear.lockMove;      // no walking while the screen goes black or lying down
   if (still) walkTarget = null;
-  player.update(dt, still ? new THREE.Vector3() : moveInput(), sprint);
+  const reading = phoneCall.lockMove;                   // the character stops to read the 문자 (a demo walk waits)
+  player.update(dt, still || reading ? new THREE.Vector3() : moveInput(), sprint);
   player.pos.y = floorHeight(player.pos.x, player.pos.z);   // 0 except on the lobby stairs
   nuclear.update(dt, player.pos);                       // after the height: lying down lifts the body a little
   updateElevator(dt, player.pos);
-  if (walkTarget) {                                     // blocked by a wall for a while: give up
+  if (walkTarget && !reading) {                         // blocked by a wall for a while: give up
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z);
     stuck = moved < 0.3 * Player.WALK * dt ? stuck + dt : 0;
     if (stuck > 0.6) { walkTarget = null; using = null; }
   }
-  if (using && !doors.locked && groundDistance(player.pos, using.box) <= REACH) {   // close enough: use it
-    walkTarget = null;
-    player.lookAt = using.box.getCenter(new THREE.Vector3());
-    actions.use(using.obj);
-    using = null;
-    select(null);
+  if (using && !doors.locked && groundDistance(player.pos, using.box) <= REACH) useObject(using);   // demo: close enough
+  phoneCall.update(dt);                                 // after player.update: the head looks down at the phone
+  // the object in reach glows, and a prompt says Space uses it
+  const near = phoneCall.isOpen || doors.locked ? null : inReach();
+  if ((near?.obj ?? null) !== selected) {
+    select(near?.obj ?? null);
+    useTip.hidden = !near;
+    if (near) useTip.replaceChildren(Object.assign(document.createElement('kbd'), { textContent: 'Space' }),
+      actions.itemOf(near.obj).info.split(':')[0]);
   }
   marker.visible = walkTarget !== null;
   if (walkTarget) marker.position.copy(walkTarget).setY(0.02);

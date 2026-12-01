@@ -4,7 +4,7 @@
 //   2. 경보 사이렌 (공습·핵 only)   - 파상음 1분: rises for 5 s, falls for 3 s, repeated for one minute
 //   3. 민방위 경보 방송             - pre-recorded neural TTS lines (assets/sounds/broadcast) played through a
 //                                  loudspeaker filter; speechSynthesis (ko-KR) for lines without a file;
-//                                  always shown as captions. The stage timer starts after the key lines.
+//                                  captions with the C key. The stage timer starts after the key lines.
 // References (checked 2026-11-30):
 //   - 민방위기본법 시행규칙 [별표 3] 중앙 민방위 경보 방송문안 (law.go.kr): order of the broadcast
 //     ("국민 여러분! 여기는 중앙민방위경보통제소입니다. 실제 ○○경보를 발령합니다." ... "이 방송은
@@ -183,6 +183,7 @@ class Broadcast {
     this.synth = window.speechSynthesis ?? null;
     this.voice = null;
     this.muted = false;
+    this.captions = false;       // broadcast captions (C key); off by default: the phone already shows the 문자
     this.token = 0;
     if (this.synth) {
       const pick = () => {
@@ -214,7 +215,7 @@ class Broadcast {
   // say one sentence; resolves when it is done (or after a reading-time estimate without a voice)
   say(line, token) {
     this.text.textContent = line;
-    this.el.hidden = false;
+    this.el.hidden = !this.captions;
     const estimate = 0.4 + line.length * READ_RATE;
     const clip = this.clips.get(line);
     return new Promise((done) => {
@@ -253,13 +254,15 @@ class Broadcast {
 }
 
 // ------------------------------------------------------------ the phone (위급재난문자)
+// Only the content (문자, clock, Galaxy / iPhone look). When it opens and closes, the zoom to the
+// full screen and the small phone button at the bottom left are phonecall.js.
 class Phone {
   constructor(root) {
     this.root = root;
     this.style = 'galaxy';
-    root.querySelectorAll('.ok').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.dismiss(); }));
-    root.addEventListener('pointerdown', (e) => e.stopPropagation());
-    this.onDismiss = null;
+    this.onShow = null;          // f(): a new 문자 arrived
+    this.onOk = null;            // f(): the player pressed 확인
+    root.querySelectorAll('.ok').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.onOk?.(); }));
   }
   setStyle(s) {
     this.style = s;
@@ -271,18 +274,8 @@ class Phone {
     for (const el of this.root.querySelectorAll('.clock')) el.textContent = `${h % 12 || 12}:${pad(now.getMinutes())}`;
     this.root.querySelector('.when').textContent = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(now.getMinutes())}`;
     for (const el of this.root.querySelectorAll('.body')) el.textContent = msg;
-    this.root.hidden = false;
-    this.root.classList.remove('read');
-    this.root.classList.remove('ring');
-    void this.root.offsetWidth;                          // restart the vibration animation
-    this.root.classList.add('ring');
+    this.onShow?.();
   }
-  dismiss() {
-    if (this.root.hidden || this.root.classList.contains('read')) return;
-    this.root.classList.add('read');                    // shrinks to a small notification
-    this.onDismiss?.();
-  }
-  hide() { this.root.hidden = true; }
 }
 
 // ------------------------------------------------------------ everything together
@@ -301,11 +294,10 @@ export class AlertDelivery {
     this.flashEl = document.getElementById('flash');
     this.flashes = true;
     this.log = log;                                       // test option: what was delivered when
-    this.phone.onDismiss = () => { this.audio.stop(this.toneH, 0.05); this.note('phone-ok'); };
 
     machine.on('alert', (s, attempt) => this.deliver(s, attempt));
     for (const ev of ['clear', 'fail']) machine.on(ev, () => this.stop());
-    machine.on('ending', () => { this.stop(); this.phone.hide(); });
+    machine.on('ending', () => this.stop());
   }
 
   note(what) { this.log?.push([Math.round(performance.now()) / 1000, what]); }
@@ -370,8 +362,14 @@ export class AlertDelivery {
     return this.flashes;
   }
   setMuted(m) { this.audio.setMuted(m); this.voice.setMuted(m); }
+  toggleCaptions() {
+    this.voice.captions = !this.voice.captions;
+    if (!this.voice.captions) this.voice.el.hidden = true;
+    return this.voice.captions;
+  }
   togglePhoneStyle() { this.phone.setStyle(this.phone.style === 'galaxy' ? 'iphone' : 'galaxy'); }
-  dismissPhone() { this.phone.dismiss(); }
+  // the player closed the big phone: the attention tone stops (the broadcast goes on)
+  phoneRead() { this.audio.stop(this.toneH, 0.05); this.note('phone-ok'); }
 
   stop() {
     this.voice.stop();

@@ -4,7 +4,6 @@
 //   - the camera looks straight down with "up" = -Z, so north is up on the map
 //   - three.js culls objects outside the camera frustum by itself
 //   - icons live on layer 1, which only the minimap camera renders
-//   - clicking the map makes the player walk to that spot
 import * as THREE from 'three';
 
 export const SIZE = 240;     // CSS pixels
@@ -49,15 +48,6 @@ export class Minimap {
 
   rect() {   // window CSS pixels, origin top-left
     return { left: innerWidth - MARGIN - SIZE, top: MARGIN };
-  }
-  contains(mx, my) {
-    const r = this.rect();
-    return mx >= r.left && mx < r.left + SIZE && my >= r.top && my < r.top + SIZE;
-  }
-  toWorld(mx, my) {          // window pixel inside the map -> point on the ground
-    const r = this.rect();
-    const u = (mx - r.left) / SIZE, v = (my - r.top) / SIZE;
-    return new THREE.Vector3(this.center.x - RANGE + 2 * RANGE * u, 0, this.center.z - RANGE + 2 * RANGE * v);
   }
 
   place(m, p, heading = null) {
