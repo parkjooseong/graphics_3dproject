@@ -10,6 +10,12 @@
   #hud { position: fixed; left: 12px; bottom: 10px; padding: 8px 12px; border-radius: 8px;
          background: rgba(20, 30, 40, 0.55); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; }
   #hud b { color: #ffd35c; }
+  #hud #bench { color: #8be0a8; }
+  /* the sign under the mouse (signs.js) */
+  #sign-tip { position: fixed; left: 0; top: 0; z-index: 4; max-width: 260px; padding: 7px 11px; border-radius: 8px;
+              background: rgba(20, 30, 40, 0.86); color: #fff; font-size: 13px; line-height: 1.45; pointer-events: none;
+              box-shadow: inset 0 0 0 1.5px #ffd35c; word-break: keep-all; }
+  #sign-tip b { display: block; color: #ffd35c; font-size: 14px; margin-bottom: 2px; }
   /* stage banner, one-line feedback and ending (stageview.js) */
   #stage { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); min-width: 360px; max-width: 46vw;
            padding: 8px 16px 10px; border-radius: 10px; background: rgba(20, 30, 40, 0.72); color: #fff;
@@ -141,9 +147,11 @@
   WASD / arrow keys move, Shift sprint, E wave, Enter 타이머 바로 시작 / skip message<br>
   Click: use an object (walks up to it) or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
   Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임 끄기/켜기<br>
-  G guide mode, B colliders, M mute, F12 screenshot, ` this panel<br>
-  selected: <b id="selected">-</b> &nbsp; <span id="fps"></span>
+  G guide mode, B colliders, O sign outlines, M mute, F12 screenshot, ` this panel<br>
+  selected: <b id="selected">-</b> &nbsp; <span id="fps"></span> &nbsp; <span id="signinfo"></span><br>
+  <span id="bench"></span>
 </div>
+<div id="sign-tip" hidden></div>
 <div id="stage" hidden>
   <div class="row"><span class="name"></span><span class="timer"></span></div>
   <div class="sms"></div>

@@ -63,10 +63,54 @@ export function mouseRay(mx, my, width, height, camera) {
   return ray.ray;
 }
 
-// Slab method: distance to the first hit, or null (THREE.Ray.intersectBox does the same).
+// ------------------------------------------------------------ ray vs AABB (slab method)
+// An axis-aligned box is where three slabs overlap: lo.x <= x <= hi.x, and the same for y and z.
+// Along the ray p(t) = o + t d, each slab is crossed between
+//     t1 = (lo - o) / d   and   t2 = (hi - o) / d      (swapped when d < 0)
+// so the ray is inside the box from the largest entry to the smallest exit:
+//     tNear = max(t1x, t1y, t1z),  tFar = min(t2x, t2y, t2z)
+// The ray misses when tNear > tFar (the slabs never overlap) or tFar < 0 (the box is behind).
+// A ray parallel to an axis (d = 0) is inside that slab for every t, or for none.
+// Only 6 subtractions, 3 divisions and comparisons per box: cheap enough to test every
+// sign and every building box each frame (signs.js).
+export const slabStats = { tests: 0 };        // tests since the last reset (debug panel)
+const slabHit = { near: 0, far: 0 };
+// { near, far } (near < 0 when the ray starts inside the box), or null. The object is reused.
+export function raySlab(ray, box) {
+  slabStats.tests++;
+  const o = ray.origin, d = ray.direction, lo = box.min, hi = box.max;
+  let tNear = -Infinity, tFar = Infinity, t1, t2, s;
+  // x slab
+  if (d.x !== 0) {
+    t1 = (lo.x - o.x) / d.x; t2 = (hi.x - o.x) / d.x;
+    if (t1 > t2) { s = t1; t1 = t2; t2 = s; }
+    tNear = t1; tFar = t2;
+    if (tFar < 0) return null;
+  } else if (o.x < lo.x || o.x > hi.x) return null;   // parallel to the slab and outside it
+  // y slab
+  if (d.y !== 0) {
+    t1 = (lo.y - o.y) / d.y; t2 = (hi.y - o.y) / d.y;
+    if (t1 > t2) { s = t1; t1 = t2; t2 = s; }
+    if (t1 > tNear) tNear = t1;
+    if (t2 < tFar) tFar = t2;
+    if (tNear > tFar || tFar < 0) return null;          // early out: no overlap, or behind the ray
+  } else if (o.y < lo.y || o.y > hi.y) return null;
+  // z slab
+  if (d.z !== 0) {
+    t1 = (lo.z - o.z) / d.z; t2 = (hi.z - o.z) / d.z;
+    if (t1 > t2) { s = t1; t1 = t2; t2 = s; }
+    if (t1 > tNear) tNear = t1;
+    if (t2 < tFar) tFar = t2;
+    if (tNear > tFar || tFar < 0) return null;
+  } else if (o.z < lo.z || o.z > hi.z) return null;
+  slabHit.near = tNear; slabHit.far = tFar;
+  return slabHit;
+}
+
+// distance to the first hit in front of the ray origin (the exit point when it starts inside), or null
 export function rayAABB(ray, box) {
-  const hit = ray.intersectBox(box, new THREE.Vector3());
-  return hit ? hit.distanceTo(ray.origin) : null;
+  const h = raySlab(ray, box);
+  return h ? (h.near >= 0 ? h.near : h.far) : null;
 }
 
 export function rayGround(ray) {

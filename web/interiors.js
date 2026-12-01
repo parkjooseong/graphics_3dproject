@@ -72,7 +72,8 @@ const FURNISH = {
     ['shelter/parking_garage.glb', 0, 0, 0, { s: 1 }],              // floor, parking lines and columns
     ['shelter/concrete_stairs.glb', -7.75, -7.75, 180, { h: 3.9 }],  // the way down from the subway entrance
     ['shelter/bunker_metal_door.glb', -3.6, -8.35, 0, { h: 2.3 }],     // blast door, left open
-    ['signs/exit_sign_lowpoly.glb', -5.0, -8.4, 0, { h: 0.4, y: 2.7 }],   // over the way out
+    ['signs/exit_sign_lowpoly.glb', -5.0, -8.4, 0, { h: 0.4, y: 2.7, sign: {           // over the way out
+      title: '비상구 유도등', text: '밖으로 나가는 출구입니다. 정전이 되어도 보이도록 초록 불이 켜져 있습니다.' } }],
     ['supplies/fire_extinguisher.glb', -2.3, -8.2, 0, { h: 0.6 }],
     // bunks on the east wall, benches on the south wall
     ['shelter/bunk_bed.glb', 8.6, -5.6, 0, { h: 2.1 }],
@@ -172,7 +173,7 @@ function columnColliders(obj) {
   return out;
 }
 
-function label(text, w, h, { bg = '#1f7a3a', fg = '#fff', font = 'bold 120px' } = {}) {
+export function label(text, w, h, { bg = '#1f7a3a', fg = '#fff', font = 'bold 120px' } = {}) {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = Math.round(1024 * h / w);
   const g = c.getContext('2d');
@@ -215,6 +216,7 @@ export async function buildInteriors(scene, loader) {
       const obj = await loadFitted(loader, cache, model, opt);
       obj.position.set(cx + dx, opt.y ?? 0, cz + dz);
       obj.rotation.y = THREE.MathUtils.degToRad(rot);
+      if (opt.sign) obj.userData.sign = opt.sign;      // outlined when the mouse is on it (signs.js)
       root.add(obj);
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
@@ -278,10 +280,12 @@ export async function buildInteriors(scene, loader) {
   const sign = label('민방위 대피소\n주민 대피시설', 3.2, 1.2);
   sign.position.set(u.center[0] + 1, 2.4, u.center[1] + u.size[1] / 2 - 0.17);
   sign.rotation.y = Math.PI;
+  sign.userData.sign = { title: '민방위 대피소 표지', text: '정부가 지정한 주민 대피시설입니다. 경보가 해제될 때까지 이곳에 머무릅니다.' };
   walls.underground.south.add(sign);
   const rule = label('방송을 계속 들으세요\n안내에 따라 행동하세요', 2.6, 1.0, { bg: '#f2c230', fg: '#1b1b1b', font: 'bold 96px' });
   rule.position.set(u.center[0] - u.size[0] / 2 + 0.17, 2.0, u.center[1] + 1.5);
   rule.rotation.y = Math.PI / 2;
+  rule.userData.sign = { title: '대피소 행동 안내', text: '라디오와 민방위 방송을 계속 들으며 안내에 따라 행동합니다.' };
   walls.underground.west.add(rule);
 
   // the way out of every room: a green ring and a label, like the entrance rings in the town.
@@ -418,6 +422,7 @@ async function buildElevator(root, loader, cache) {
   floorSign.position.set(0, model ? 2.25 : 2.55, front + 0.01);
   const warn = label('화재 등 비상시\n엘리베이터 사용 금지\n계단을 이용하세요', 0.7, 0.55, { bg: '#c0392b', fg: '#fff', font: 'bold 110px' });
   warn.position.set(-side - 0.15, 1.5, 0.08);
+  warn.userData.sign = { title: '엘리베이터 사용 금지 표지', text: '비상시에는 정전으로 엘리베이터에 갇힐 수 있습니다. 계단을 이용하세요.' };
   g.add(button, lamp, floorSign, warn);
   // the doors open while the player stands in front of them and close again when they leave
   const at = new THREE.Vector2(...ELEVATOR.at);

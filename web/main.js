@@ -16,9 +16,10 @@ import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, upda
 import { floorHeight } from './layout.js';
 import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
 import { Guide } from './guide.js';
+import { buildTownSigns, Signs } from './signs.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide, bench, mouse
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -98,6 +99,7 @@ async function place(desc) {
 }
 
 const props = await Promise.all(data.props.map(place));
+const signPosts = buildTownSigns(scene);    // 민방위 대피소 signs by the subway entrance (signs.js)
 // world-space AABBs (rest pose): picking, and ground-plane colliders (see physics.js)
 for (const p of props) { p.obj.updateMatrixWorld(true); p.box = new THREE.Box3().setFromObject(p.obj); }
 const colliders = props.map((p) => makeCollider(p.obj.name, p.box, p.obj.position)).filter(Boolean);
@@ -107,7 +109,7 @@ const colliders = props.map((p) => makeCollider(p.obj.name, p.box, p.obj.positio
 const interiors = await buildInteriors(scene, loader);
 for (const p of props) if (p.obj.name === 'subway_entrance_small') cutStairwell(p.obj);   // see into the stairwell
 props.push(...interiors.props);
-colliders.push(...interiors.colliders);
+colliders.push(...interiors.colliders, ...signPosts);
 const lighting = new Lighting(scene, sun, { bg: sky, fog: scene.fog.density, sun: sun.intensity, env: scene.environmentIntensity });
 
 const p = await place(data.player);
@@ -213,6 +215,11 @@ const guide = new Guide(scene, stages, actions, colliders, markers);
 guide.onChange((on) => stageHud.setGuide(on));
 if (params.get('guide')) guide.toggle(true);
 if (params.get('guide')) window.guideForTest = guide;
+// signs: the one under the mouse is outlined, a hidden shelter sign shows through buildings (signs.js)
+const signs = new Signs(scene, props, camera);
+renderer.domElement.addEventListener('pointermove', (e) => { signs.mouse = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerleave', () => { signs.mouse = null; });
+if (params.get('mouse')) signs.mouse = params.get('mouse').split(',').map(Number);   // test option: ?mouse=x,y
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
@@ -295,6 +302,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyG' && !e.repeat) guide.toggle();
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
+  if (e.code === 'KeyO' && !e.repeat) signs.setEnabled(!signs.enabled);   // sign outlines off / on (fps comparison)
   if (e.code === 'Backquote' && !e.repeat) hud.hidden = !hud.hidden;   // developer panel
   if (e.code === 'KeyE' && !e.repeat) player.wave();
   if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
@@ -412,12 +420,37 @@ function step(dt) {
   markers.update(dt);
   guide.update(dt, player.pos, doors.locked);
   actions.update(dt);
+  signs.update(dt, player.pos);
   stageHud.update();
 }
 
 function renderFrame() {
   renderer.render(scene, camera);
   minimap.render(renderer);                   // HUD, drawn last on top
+}
+
+// ?bench=1: fps with the sign outlines off and on (5 s each, twice, after 3 s of warm-up), same view.
+// cpu = ms of step() + render() per frame on the JavaScript side; sign = ms of signs.update()
+const BENCH = [['warm', 3], ['off', 5], ['on', 5], ['off', 5], ['on', 5]];
+let bench = params.get('bench') ? { i: 0, t: 0, frames: 0, cpu: 0, sign: 0, tests: 0, res: { off: [], on: [] } } : null;
+function benchFrame(dt, cpu) {
+  const b = bench;
+  b.t += dt; b.frames++; b.cpu += cpu; b.sign += signs.enabled ? signs.stats.ms : 0; b.tests = Math.max(b.tests, signs.enabled ? signs.stats.tests : 0);
+  document.getElementById('bench').textContent = `bench: ${BENCH[b.i][0]} ${b.t.toFixed(1)} s`;
+  if (b.t < BENCH[b.i][1]) return;
+  if (BENCH[b.i][0] !== 'warm') b.res[BENCH[b.i][0]].push([b.frames / b.t, b.cpu / b.frames, b.sign / b.frames]);
+  b.i++; b.t = b.frames = b.cpu = b.sign = 0;
+  if (b.i < BENCH.length) { signs.setEnabled(BENCH[b.i][0] !== 'off'); return; }
+  const avg = (rows, k) => rows.reduce((s, r) => s + r[k], 0) / rows.length;
+  const out = {};
+  for (const k of ['off', 'on']) out[k] = { fps: +avg(b.res[k], 0).toFixed(1), cpuMs: +avg(b.res[k], 1).toFixed(3), signMs: +avg(b.res[k], 2).toFixed(4) };
+  out.tests = b.tests;
+  document.getElementById('bench').textContent = `bench: off ${out.off.fps} fps (${out.off.cpuMs} ms) / on ${out.on.fps} fps (${out.on.cpuMs} ms), `
+    + `signs.update ${out.on.signMs} ms, ${out.tests} tests/frame`;
+  console.log('[bench]', JSON.stringify(out));
+  document.body.dataset.bench = JSON.stringify(out);
+  bench = null;
+  signs.setEnabled(true);
 }
 
 const hud = document.getElementById('hud');
@@ -455,11 +488,18 @@ if (params.get('t')) {
   if (sound.log) document.body.dataset.sounds = JSON.stringify(sound.log.map(([t, r]) => [Math.round(t * 100) / 100, r]));
   document.title = 'READY';
 } else {
+  const hudSigns = document.getElementById('signinfo');
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
+    const t0 = performance.now();
     step(dt);
     renderFrame();
-    frames++; fpsTime += dt;
-    if (fpsTime > 0.5) { hudFps.textContent = `${Math.round(frames / fpsTime)} fps`; frames = 0; fpsTime = 0; }
+    if (bench) benchFrame(raw, performance.now() - t0);
+    frames++; fpsTime += raw;
+    if (fpsTime > 0.5) {
+      hudFps.textContent = `${Math.round(frames / fpsTime)} fps`;
+      hudSigns.textContent = signs.enabled ? `signs: on, ${signs.stats.tests} ray-AABB tests, ${signs.stats.ms.toFixed(3)} ms` : 'signs: off';
+      frames = 0; fpsTime = 0;
+    }
   });
 }
