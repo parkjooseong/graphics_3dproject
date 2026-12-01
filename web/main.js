@@ -52,7 +52,7 @@ scene.background = sky;
 scene.fog = new THREE.FogExp2(sky, 0.014);
 
 // image-based ambient light from an HDRI (Poly Haven, CC0)
-const hdr = await new RGBELoader().loadAsync('../assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr');
+const hdr = await new RGBELoader().loadAsync('../assets/hdri/kloofendal_overcast_puresky_1k.hdr');   // overcast: flat grey light, no blue sky
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromEquirectangular(hdr).texture;
 scene.environmentIntensity = 0.45;          // less light from a sky full of smoke

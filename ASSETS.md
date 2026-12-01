@@ -38,6 +38,9 @@
 | `supplies/flashlight.glb` | Flashlight | Robert Ramsay | CC BY 3.0 | https://poly.pizza/m/bJaT8R5j3uD |
 | `building/elevator.glb` (0.9 MB) | Elevator - Low Poly Animated | JeffK | CC BY 4.0 | https://sketchfab.com/3d-models/elevator-low-poly-animated-3a9cc99aeb284a4080c03374277231ae |
 | `building/staircase.glb` | Staircase | Poly by Google | CC BY 3.0 | https://poly.pizza/m/0pEtBW3giNY |
+| `war/ruin.glb` | Ruin | nha pham | CC BY 3.0 | https://poly.pizza/m/6eGK7_Kbswf |
+| `war/cinder_blocks.glb` | Cinder Blocks | Jarlan Perez | CC BY 3.0 | https://poly.pizza/m/foHHxq42TQC |
+| `war/road_block.glb` | Road block | Luca Regazzi (okon3) | CC BY 3.0 | https://poly.pizza/m/e3QRTZLNQU5 |
 
 - 괄호 안 크기가 큰 세 파일은 대부분 1024x1024 텍스처입니다. 로딩이 느리면 텍스처를 512로 줄이면 됩니다.
 - 모델 파일은 고치지 않았고, 크기와 위치만 코드에서 맞춥니다.
@@ -54,6 +57,8 @@
 | `supplies/water_bottle.glb` | Water Bottle | Quaternius | https://poly.pizza/m/KpxDpidn1Z |
 | `supplies/can.glb` | Can | Quaternius | https://poly.pizza/m/YnowJvWqxE |
 | `supplies/first_aid.glb` | First Aid Kit | Quaternius | https://poly.pizza/m/Hp80p6148W |
+| `war/debris_pile.glb` | Debris Pile | Quaternius | https://poly.pizza/m/WrIiMMxyEP |
+| `war/bricks.glb` | Bricks | Quaternius | https://poly.pizza/m/Tvlvh8AAbs |
 
 ### 보고서용 출처 문구 (CC BY)
 
@@ -66,6 +71,9 @@
 - "Flashlight" by Robert Ramsay, licensed under CC BY 3.0, via Poly Pizza
 - "Elevator - Low Poly Animated" by JeffK, licensed under CC BY 4.0, via Sketchfab
 - "Staircase" by Poly by Google, licensed under CC BY 3.0, via Poly Pizza
+- "Ruin" by nha pham, licensed under CC BY 3.0, via Poly Pizza
+- "Cinder Blocks" by Jarlan Perez, licensed under CC BY 3.0, via Poly Pizza
+- "Road block" by Luca Regazzi (okon3), licensed under CC BY 3.0, via Poly Pizza
 
 ## 효과음 (`assets/sounds`)
 
@@ -111,7 +119,8 @@
 
 | 파일 | 내용 | 받은 곳 |
 |---|---|---|
-| `assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr` | 맑은 하늘 (web 트랙 기본 환경광) | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr` | 맑은 하늘 (처음 web 트랙 환경광) | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `assets/hdri/kloofendal_overcast_puresky_1k.hdr` | 흐린 하늘 (전쟁 분위기, web 트랙 환경광) | https://polyhaven.com/a/kloofendal_overcast_puresky |
 | `assets/hdri/venice_sunset_1k.hdr` | 해 질 녘 | https://polyhaven.com/a/venice_sunset |
 | `assets/hdri/studio_small_09_1k.hdr` | 작은 스튜디오 | https://polyhaven.com/a/studio_small_09 |
 
