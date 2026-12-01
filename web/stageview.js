@@ -1,7 +1,7 @@
 // What the player sees of the stage machine (stages.js):
 //   - a glowing ring and a name label at every entrance (shelters) or open-air place (plaza)
 //   - a top banner with the current alert, stage progress and the countdown, and the actions done so far
-//   - a one-line message for clear / fail, and the survival ending
+//   - a one-line message for clear / fail (the ending's result screen is in quiz.js)
 // All places look the same, so the markers never give the answer away
 // (guide mode turns the target's ring gold and lists every action: guide.js).
 import * as THREE from 'three';
@@ -95,7 +95,7 @@ export class StageHud {
     machine.on('arrive', () => this.drawTodo());
     machine.on('clear', (s, rec) => this.showMsg('ok', `통과! ${rec.time.toFixed(1)}초`, s.summary));
     machine.on('fail', (s, info) => this.showMsg('bad', info.title, info.line));
-    machine.on('ending', (records) => this.showEnding(records));
+    machine.on('ending', () => this.showEnding());
   }
 
   drawSteps() {
@@ -145,13 +145,10 @@ export class StageHud {
     this.timer.classList.toggle('low', this.m.state === 'running' && t <= 10);
   }
 
-  showEnding(records) {
+  // the stage banner goes away; main.js runs the after-quiz and shows the result screen (quiz.js)
+  showEnding() {
     this.root.hidden = true;
     this.hideMsg();
-    const rows = records.map((r, i) => `<tr><td>${r.name}</td><td>${r.time === null ? '-' : r.time.toFixed(1) + '초'}</td>` +
-      `<td>${r.fails.length}회</td><td>${this.m.stages[i].summary.split(': ')[1]}</td></tr>`).join('');
-    this.end.querySelector('tbody').innerHTML = rows;
-    this.end.hidden = false;
   }
   hideEnding() { this.end.hidden = true; }
 }

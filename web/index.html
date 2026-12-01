@@ -59,13 +59,63 @@
   #stage-msg b { display: block; font-size: 15px; opacity: 0.9; margin-bottom: 2px; }
   #stage-msg.ok { background: rgba(35, 120, 70, 0.92); }
   #stage-msg.bad { background: rgba(170, 40, 40, 0.92); }
-  #ending { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 16px; background: rgba(10, 16, 24, 0.82); color: #fff; }
+  /* before / after quiz and the result screen (quiz.js) */
+  #quiz { position: fixed; inset: 0; z-index: 11; display: flex; align-items: center; justify-content: center;
+          padding: 20px; background: rgba(10, 16, 24, 0.86); color: #fff; }
+  #quiz[hidden] { display: none; }
+  #quiz .card { width: min(640px, 94vw); padding: 22px 26px; border-radius: 14px; background: #1d2834;
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
+  #quiz .head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  #quiz .head .kind { padding: 2px 10px; border-radius: 9px; background: #ffd35c; color: #1b2430; font-weight: 700; }
+  #quiz.after .head .kind { background: #8be0a8; }
+  #quiz .head .count { opacity: 0.7; }
+  #quiz .head .alert { margin-left: auto; color: #ffd35c; font-weight: 700; }
+  #quiz h2 { margin: 14px 0 16px; font-size: 19px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
+  #quiz .options { display: flex; flex-direction: column; gap: 8px; }
+  #quiz .option { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 0; border-radius: 9px;
+                  background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-size: 15px; line-height: 1.4;
+                  text-align: left; cursor: pointer; word-break: keep-all; box-shadow: inset 0 0 0 1.5px transparent; }
+  #quiz .option:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 1.5px #ffd35c; }
+  #quiz .option:disabled { cursor: default; opacity: 0.55; }
+  #quiz .option kbd { flex: none; width: 24px; height: 24px; line-height: 24px; border-radius: 6px; text-align: center;
+                      background: rgba(255, 255, 255, 0.14); font: inherit; font-size: 13px; font-weight: 700; }
+  #quiz .option.right { opacity: 1; background: rgba(63, 174, 106, 0.35); box-shadow: inset 0 0 0 2px #3fae6a; }
+  #quiz .option.wrong { opacity: 1; background: rgba(200, 60, 60, 0.3); box-shadow: inset 0 0 0 2px #e05555; }
+  #quiz .why { margin-top: 14px; padding: 10px 14px; border-radius: 9px; font-size: 14px; line-height: 1.55; word-break: keep-all; }
+  #quiz .why[hidden] { display: none; }
+  #quiz .why b { display: block; margin-bottom: 3px; font-size: 15px; }
+  #quiz .why.ok { background: rgba(63, 174, 106, 0.18); }
+  #quiz .why.ok b { color: #8be0a8; }
+  #quiz .why.bad { background: rgba(224, 85, 85, 0.18); }
+  #quiz .why.bad b { color: #ff9a9a; }
+  #quiz .foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  #quiz .foot .note { flex: 1; font-size: 12.5px; opacity: 0.65; word-break: keep-all; }
+  #quiz .foot button, #ending .buttons button { padding: 8px 18px; border: 0; border-radius: 18px; font: inherit; font-size: 14px;
+                                                 cursor: pointer; }
+  #quiz .foot .next { background: #ffd35c; color: #1b2430; font-weight: 700; }
+  #quiz .foot .next[hidden] { display: none; }
+  #quiz .foot .skip { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  #ending { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 18px; padding: 20px; background: rgba(10, 16, 24, 0.86); color: #fff; overflow-y: auto; }
   #ending[hidden], #stage[hidden], #stage-msg[hidden] { display: none; }
   #ending h1 { margin: 0; font-size: 34px; color: #ffd35c; }
-  #ending table { border-collapse: collapse; font-size: 15px; }
-  #ending td, #ending th { padding: 6px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); text-align: left; }
-  #ending p { margin: 0; opacity: 0.8; }
+  #ending .tiles { display: grid; grid-template-columns: repeat(4, minmax(130px, 170px)); gap: 10px; }
+  #ending .tile { padding: 12px 14px; border-radius: 11px; background: rgba(255, 255, 255, 0.08); }
+  #ending .tile .label { font-size: 13px; opacity: 0.75; }
+  #ending .tile .value { margin-top: 2px; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffd35c; }
+  #ending .tile .sub { margin-top: 2px; font-size: 11.5px; opacity: 0.6; word-break: keep-all; }
+  #ending table { border-collapse: collapse; font-size: 14.5px; }
+  #ending td, #ending th { padding: 7px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); text-align: left; }
+  #ending th { font-size: 13px; opacity: 0.75; font-weight: 600; }
+  #ending td.name { color: #ffd35c; font-weight: 700; white-space: nowrap; }
+  #ending td.bad { color: #ff9a9a; }
+  #ending td.quiz { white-space: nowrap; font-weight: 700; }
+  #ending td.quiz .o { color: #8be0a8; }
+  #ending td.quiz .x { color: #ff9a9a; }
+  #ending td.how { max-width: 300px; font-size: 13.5px; opacity: 0.9; word-break: keep-all; }
+  #ending .buttons { display: flex; gap: 10px; }
+  #ending .buttons .again { background: #ffd35c; color: #1b2430; font-weight: 700; }
+  #ending .buttons .save { background: rgba(255, 255, 255, 0.12); color: #fff; }
   /* alert delivery (alerts.js): phone with the 위급재난문자, broadcast captions, siren flash */
   #phone { position: fixed; right: 18px; bottom: 18px; height: min(470px, 64vh); aspect-ratio: 9 / 18.5;
            border-radius: 34px; background: #0d0d0f; padding: 7px; box-sizing: border-box;
@@ -127,6 +177,7 @@
   #gate[hidden] { display: none; }
   #gate h1 { margin: 0; font-size: 36px; color: #ffd35c; }
   #gate p { margin: 0; font-size: 16px; line-height: 1.6; opacity: 0.92; }
+  #gate .quiz-note { font-size: 14px; opacity: 0.8; }
   #gate .keys { font-size: 14px; line-height: 1.7; opacity: 0.8; }
   #gate .keys b { color: #ffd35c; font-weight: 600; }
   #gate .go { margin-top: 6px; padding: 10px 26px; border-radius: 22px; background: #ffd35c; color: #1b2430; font-weight: 700; }
@@ -194,12 +245,15 @@
   <p>경보는 휴대폰 위급재난문자, 사이렌, 민방위 경보 방송으로 전달됩니다.<br>소리를 켜 주세요. 모든 소리는 화면 자막으로도 나옵니다.</p>
   <div class="keys"><b>이동</b> WASD / 방향키 · <b>달리기</b> Shift · <b>클릭</b> 그곳으로 걷기 · <b>드래그</b> 시점 돌리기 · <b>휠</b> 확대<br>
     <b>Space</b> 문자 확인 · <b>M</b> 소리 끄기 · <b>G</b> 안내 모드 (가야 할 길과 할 일 표시)</div>
+  <p class="quiz-note">시작하면 먼저 경보별 행동요령 퀴즈 4문제를 풉니다. 대피를 마친 뒤 같은 퀴즈를 다시 풀고 결과를 봅니다.</p>
   <div class="go">클릭하거나 아무 키나 눌러 시작</div>
 </div>
+<div id="quiz" hidden></div>
 <div id="ending" hidden>
   <h1>전쟁에서 생존하셨습니다!</h1>
-  <table><thead><tr><th>경보</th><th>걸린 시간</th><th>실패</th><th>공식 행동요령</th></tr></thead><tbody></tbody></table>
-  <p>R 키를 누르면 처음부터 다시 합니다.</p>
+  <div class="tiles"></div>
+  <table><thead><tr><th>경보</th><th>걸린 시간</th><th>실수</th><th>퀴즈</th><th>공식 행동요령</th></tr></thead><tbody></tbody></table>
+  <div class="buttons"><button class="again">처음부터 다시 (R)</button><button class="save">결과 저장 (.json)</button></div>
 </div>
 <script>
   // show loading errors on screen (for example when the page was opened as file://)
