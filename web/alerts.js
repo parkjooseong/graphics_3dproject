@@ -22,7 +22,9 @@ import { REGION } from './stages.js';
 
 const PHONE_TONE = [853, 960];          // Hz, the two tones of the emergency alert signal
 // one sequence = long 2 s, short 1 s, short 1 s with 0.5 s gaps; phones play it twice
-const PHONE_PATTERN = [[0, 2], [2.5, 1], [4, 1], [5.5, 2], [8, 1], [9.5, 1]];   // [start, length] s
+// [start, length] s: long-short-short once. A real phone repeats it, but in the game the broadcast
+// follows right after and 10 s of the tone was too long, so it plays one round (about 4 s)
+const PHONE_PATTERN = [[0, 1.8], [2.2, 0.7], [3.2, 0.7]];
 const SIREN = { lo: 300, hi: 640, up: 5, down: 3, length: 60 };     // 파상음 1분
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -59,7 +61,7 @@ export class AlertAudio {
   }
   stopAll() { for (const h of [...this.playing]) this.stop(h); }
 
-  // 위급재난문자 attention signal: 853 Hz + 960 Hz together, long-short-short, twice
+  // 위급재난문자 attention signal: 853 Hz + 960 Hz together, long-short-short
   phoneTone(volume = 0.22) {
     const t0 = this.ctx.currentTime + 0.05;
     const env = this.ctx.createGain();
@@ -80,6 +82,33 @@ export class AlertAudio {
     });
     env.connect(this.out);
     return this.track([...oscs, env], end);
+  }
+
+  // short tunes for a cleared stage (rising major arpeggio) and a failed one (two falling low notes)
+  jingle(kind, volume = 0.16) {
+    const c = this.ctx, t0 = c.currentTime + 0.03;
+    const notes = kind === 'ok' ? [[523.3, 0, 0.16], [659.3, 0.12, 0.16], [784, 0.24, 0.16], [1046.5, 0.36, 0.5]]
+                                : [[311.1, 0, 0.32], [233.1, 0.3, 0.7]];
+    const env = c.createGain();
+    env.gain.value = 0;
+    const oscs = notes.map(([f, s, len]) => {
+      const o = c.createOscillator();
+      o.type = kind === 'ok' ? 'triangle' : 'sawtooth';
+      o.frequency.value = f;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, t0 + s);
+      g.gain.linearRampToValueAtTime(1, t0 + s + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + s + len);
+      o.connect(g).connect(env);
+      o.start(t0 + s);              // every note stops at the end (track): the envelope makes it silent before
+      return o;
+    });
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = kind === 'ok' ? 6000 : 1400;
+    env.gain.value = volume;
+    env.connect(lp).connect(this.out);
+    const end = t0 + Math.max(...notes.map(([, s, len]) => s + len)) + 0.1;
+    return this.track([...oscs, lp, env], end);
   }
 
   // a recorded broadcast line as heard from an outdoor PA loudspeaker: narrow band (horn speaker),

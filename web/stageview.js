@@ -2,7 +2,10 @@
 //   - a glowing ring and a name label at every entrance (shelters) or open-air place (plaza)
 //   - a top banner with only the current alert's name and the countdown
 //   - guide mode: a small checklist at the top left (the stage's actions and the place to go)
-//   - a one-line message for clear / fail (the ending's result screen is in quiz.js)
+//   - clear: a short celebration (big 통과!, falling confetti) before the next alert
+//   - fail: a red see-through screen over the stopped game ("실패하셨습니다" and the reason), then
+//     after the restart the reason and the answer stay at the top for a few seconds
+//   (the ending's result screen is in quiz.js)
 // All places look the same, so the markers never give the answer away
 // (guide mode turns the target's ring gold and lists every action: guide.js).
 import * as THREE from 'three';
@@ -72,6 +75,8 @@ export class PlaceMarkers {
 // (phonecall.js) and the broadcast is heard. Guide mode adds a small checklist at the top left.
 // "집" -> "집으로", "지하 대피소" -> "지하 대피소로" (a final consonant other than ㄹ takes 으로);
 // a note in brackets is dropped: "광장 (주민 집결지)" -> "광장으로"
+const RETRY_MSG = 6;     // s the reason and the answer stay at the top after a failed stage restarts
+
 function toward(name) {
   const w = name.replace(/\s*\(.*\)$/, '');
   const c = w.charCodeAt(w.length - 1) - 0xac00, jong = c >= 0 && c < 11172 ? c % 28 : 0;
@@ -89,13 +94,22 @@ export class StageHud {
     this.guide = false;          // guide mode (guide.js): show the checklist
     this.msg = document.getElementById('stage-msg');
     this.end = document.getElementById('ending');
+    this.banner = document.getElementById('result-flash');
+    this.retry = null;           // the last failure, shown again at the top after the restart
     this.note = () => {};        // f(text): one line on screen (main.js: the place note)
 
     machine.on('alert', (s) => {
       this.root.hidden = false;
       this.title.textContent = s.name;
       this.root.classList.toggle('siren', s.alert.siren);
+      this.hideBanner();
       this.hideMsg();
+      if (this.retry) {          // the stage starts again: what went wrong, and the answer
+        this.showMsg('bad', this.retry.title, this.retry.line);
+        clearTimeout(this.msgTimer);
+        this.msgTimer = setTimeout(() => this.hideMsg(), RETRY_MSG * 1000);
+        this.retry = null;
+      }
       this.drawList();
     });
     machine.on('action', () => this.drawList());
@@ -105,8 +119,16 @@ export class StageHud {
       const left = s.actions.filter((a) => !this.m.done.has(a)).length;
       if (left && !this.guide) this.note(`도착했습니다. 아직 해야 할 일이 ${left}가지 남았습니다.`);
     });
-    machine.on('clear', (s, rec) => { this.drawList(); this.showMsg('ok', `통과! ${rec.time.toFixed(1)}초`, s.summary); });
-    machine.on('fail', (s, info) => this.showMsg('bad', info.title, info.line));
+    machine.on('clear', (s, rec) => {
+      this.drawList();
+      this.hideMsg();
+      this.showBanner('ok', '통과!', `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary);
+    });
+    machine.on('fail', (s, info) => {
+      this.hideMsg();
+      this.showBanner('bad', '실패하셨습니다', info.title, '잠시 후 경보가 처음부터 다시 시작됩니다');
+    });
+    machine.on('restart', (s, info) => { this.retry = info; });
     machine.on('ending', () => this.showEnding());
   }
 
@@ -132,7 +154,32 @@ export class StageHud {
                              Object.assign(document.createElement('div'), { textContent: text }));
     this.msg.hidden = false;
   }
-  hideMsg() { this.msg.hidden = true; }
+  hideMsg() { this.msg.hidden = true; clearTimeout(this.msgTimer); }
+
+  // the clear / fail screen in the middle (kind 'ok' with confetti, 'bad' over a red background)
+  showBanner(kind, big, sub, small) {
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+    const card = el('div', 'card', '');
+    card.append(el('div', 'big', big), el('div', 'sub', sub), el('div', 'small', small));
+    const parts = [card];
+    if (kind === 'ok') {
+      const colors = ['#ffd35c', '#4fc3ff', '#5ee08a', '#ff7a7a', '#c99bff', '#ffffff'];
+      for (let i = 0; i < 70; i++) {
+        const c = el('i', 'confetti', '');
+        c.style.left = `${Math.random() * 100}%`;
+        c.style.background = colors[i % colors.length];
+        c.style.animationDelay = `${(Math.random() * 0.6).toFixed(2)}s`;
+        c.style.animationDuration = `${(1.6 + Math.random() * 1.2).toFixed(2)}s`;
+        c.style.setProperty('--spin', `${Math.round(360 + Math.random() * 720) * (Math.random() < 0.5 ? -1 : 1)}deg`);
+        c.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 160)}px`);
+        parts.push(c);
+      }
+    }
+    this.banner.className = kind;
+    this.banner.replaceChildren(...parts);
+    this.banner.hidden = false;
+  }
+  hideBanner() { this.banner.hidden = true; this.banner.replaceChildren(); }
 
   update() {
     if (this.m.state === 'idle' || this.m.state === 'ending') return;
@@ -147,6 +194,7 @@ export class StageHud {
     this.root.hidden = true;
     this.list.hidden = true;
     this.hideMsg();
+    this.hideBanner();
   }
   hideEnding() { this.end.hidden = true; }
 }

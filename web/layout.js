@@ -14,7 +14,9 @@ export const ROOMS = {
   home: {
     name: '집',
     center: [-70, 140], size: [8, 8],
-    outside: { at: [-1.3, 23.0], r: 1.0, arrive: [-1.3, 20.9] },     // front door of the house north of the plaza
+    // front door of the house across the plaza, ahead of the camera at the start (right of the middle
+    // road); the house behind the start point was too easy to miss
+    outside: { at: [12.0, -23.0], r: 1.0, arrive: [12.0, -20.9] },
     inside:  { at: [-71, 143.3], r: 0.7, arrive: [-71, 142.0] },  // front door on the south wall
     enterText: '집 안으로 들어왔습니다',
     exitText: '집 밖으로 나왔습니다',
