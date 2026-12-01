@@ -4,7 +4,7 @@
 //   2. 경보 사이렌 (공습·핵 only)   - 파상음 1분: rises for 5 s, falls for 3 s, repeated for one minute
 //   3. 민방위 경보 방송             - pre-recorded neural TTS lines (assets/sounds/broadcast) played through a
 //                                  loudspeaker filter; speechSynthesis (ko-KR) for lines without a file;
-//                                  captions with the C key. The stage timer starts after the key lines.
+//                                  captions with the C key. The stage timer starts when the 문자 is closed (phonecall.js).
 // References (checked 2026-11-30):
 //   - 민방위기본법 시행규칙 [별표 3] 중앙 민방위 경보 방송문안 (law.go.kr): order of the broadcast
 //     ("국민 여러분! 여기는 중앙민방위경보통제소입니다. 실제 ○○경보를 발령합니다." ... "이 방송은
@@ -310,7 +310,7 @@ class Phone {
 // ------------------------------------------------------------ everything together
 export class AlertDelivery {
   // sound = Sound (its AudioContext is shared), region = place name in the messages
-  // holdTimer = the stage countdown waits until the key part of the broadcast is heard
+  // holdTimer = the stage countdown waits until the player has read the 문자 (phonecall.js releases it)
   constructor(machine, sound, { region = REGION, log = null, holdTimer = true } = {}) {
     this.m = machine;
     machine.holdOnAlert = holdTimer;
@@ -355,8 +355,7 @@ export class AlertDelivery {
     // 2. 민방위 경보 방송, with the siren between the announcement and its repeat (공습·핵)
     this.note('broadcast');
     if (!(await this.voice.run(a.broadcast.map((x) => fill(x, v)), token))) return;
-    this.m.releaseTimer();                               // key lines heard: the 60 s start now
-    this.note('timer');
+    this.note('broadcast-key');
     if (a.siren) {
       this.note('siren');
       this.sirenOn(true);
