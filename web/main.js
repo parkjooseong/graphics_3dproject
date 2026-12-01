@@ -9,7 +9,7 @@ import { Animator, Player, headingOf } from './actors.js';
 import { makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap } from './minimap.js';
 import { Sound } from './sound.js';
-import { StageMachine } from './stages.js';
+import { StageMachine, FAIL_PAUSE } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
 import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
@@ -231,7 +231,21 @@ stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts aga
 stages.on('blocked', (s, c) => { doors.showNote(`${c.title} ${c.why} 돌아가서 챙기세요.`); alerts.audio.jingle('bad', 0.08); });
 // a cleared stage: the character waves while the 통과! screen shows (stageview.js); a failed one: a low tune
 stages.on('clear', () => { player.wave(); alerts.audio.jingle('ok'); });
-stages.on('fail', () => alerts.audio.jingle('bad'));
+// the red 실패 screen: the stage starts again after FAIL_PAUSE seconds of real time (also when frames are slow
+// or the tab was in the background) or at once with Space / Enter
+let failTimer = 0;
+stages.on('fail', () => {
+  try { alerts.audio.jingle('bad'); } catch (err) { console.error(err); }
+  clearTimeout(failTimer);
+  failTimer = setTimeout(retryStage, FAIL_PAUSE * 1000);
+});
+stages.on('restart', () => clearTimeout(failTimer));
+function retryStage() {
+  if (stages.state !== 'failed') return;
+  try { stages.retryNow(player.pos); } catch (err) { console.error(err); }
+  updateCamera(1);                    // the camera jumps to the spawn
+  stageHud.update();
+}
 // guide mode (G or the button): a path to the next thing to do and the full list of actions (guide.js).
 // Off by default: normal play gives only the 문자, the broadcast and the number of actions left
 const guide = new Guide(scene, stages, actions, colliders, markers);
@@ -392,13 +406,15 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
   if (e.code === 'Space') {                    // close the big 문자, else use the object in reach
     e.preventDefault();
-    if (!e.repeat) phoneCall.isOpen ? phoneCall.close() : useNearest();
+    if (e.repeat) return;
+    if (stages.state === 'failed') retryStage();      // the red 실패 screen: try again now
+    else phoneCall.isOpen ? phoneCall.close() : useNearest();
   }
   if (e.code === 'KeyP' && !e.repeat) phoneCall.toggle();          // the 문자 again
   if (e.code === 'KeyI' && !e.repeat) alerts.togglePhoneStyle();   // Galaxy / iPhone look
   if (e.code === 'KeyC' && !e.repeat) doors.showNote(alerts.toggleCaptions() ? '방송 자막을 켰습니다.' : '방송 자막을 껐습니다.');
   if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
-  if (e.code === 'Enter') stages.skip();
+  if (e.code === 'Enter') stages.state === 'failed' ? retryStage() : stages.skip();
   if (e.code === 'KeyR' && !endingEl.hidden) playAgain();
   if (e.code === 'F12') {
     e.preventDefault();
@@ -484,7 +500,7 @@ function step(dt) {
   sound.time = simT;
   if (stages.state === 'failed') {    // a failed stage: everything stops under the red screen until the restart
     doors.update(dt, player.pos);       // (a fade that was running still finishes)
-    stages.update(dt, player.pos);
+    try { stages.update(dt, player.pos); } catch (err) { console.error(err); }
     if (stages.state !== 'failed') updateCamera(1);   // restarted: the camera jumps to the spawn
     stageHud.update();
     return;
@@ -622,7 +638,7 @@ if (params.get('t')) {
   renderer.setAnimationLoop(() => {
     const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
     const t0 = performance.now();
-    step(dt);
+    try { step(dt); } catch (err) { console.error(err); }   // one bad frame must not stop the game for good
     renderFrame();
     if (bench) benchFrame(raw, performance.now() - t0);
     frames++; fpsTime += raw;

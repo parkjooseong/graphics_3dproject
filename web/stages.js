@@ -324,6 +324,11 @@ export class StageMachine {
     if (this.state === 'cleared' || this.state === 'failed') this.pause = 0;
   }
 
+  // the failed stage starts again right now (Space, or main.js's real-time timer); nothing if it already has
+  retryNow(pos) {
+    if (this.state === 'failed') this.next(pos);
+  }
+
   next(pos) {
     if (this.state === 'failed') {
       this.emit('restart', this.stage, this.failInfo);

@@ -126,7 +126,8 @@ export class StageHud {
     });
     machine.on('fail', (s, info) => {
       this.hideMsg();
-      this.showBanner('bad', '실패하셨습니다', info.title, '잠시 후 경보가 처음부터 다시 시작됩니다');
+      this.root.hidden = false;           // the alert name and timer stay on top of the red screen
+      this.showBanner('bad', '실패하셨습니다', info.title, '2초 뒤 다시 시작합니다 · Space를 누르면 바로 다시 시작');
     });
     machine.on('restart', (s, info) => { this.retry = info; });
     machine.on('ending', () => this.showEnding());
