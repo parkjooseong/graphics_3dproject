@@ -267,6 +267,9 @@ export async function buildInteriors(scene, loader) {
         if (!holder.userData.piece) continue;
         const m = pieces[holder.userData.piece].clone(true);
         holder.add(m);
+        // a window piece stays standing (see-through) when its wall goes down (cutaway):
+        // it needs its own materials, the kit's are shared by every copy
+        if (holder.userData.piece === 'win') m.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
         if (holder.userData.piece === 'door') {
           const leaf = pieces.doorLeaf.clone(true);
           holder.add(leaf);
@@ -525,7 +528,9 @@ export class Lighting {
 }
 
 // ------------------------------------------------------------ cutaway walls
-// a wall whose outside faces the camera would hide the player: shrink it to a low strip
+// a wall whose outside faces the camera would hide the player: shrink it to a low strip.
+// Its windows stay standing but see-through (the sash itself stays solid): the 화생방 stage asks
+// the player to close them, so they must not disappear when the player walks up to them
 // the "나가기" label floats between the camera and a player standing near the exit: hide it then
 export function updateExitTags(tags, pos) {
   for (const t of tags) t.visible = Math.hypot(t.position.x - pos.x, t.position.z - pos.z) > 3;
@@ -543,9 +548,29 @@ export function cutaway(walls, roomId, camPos) {
         if (side === 'west') cut = camPos.x < cx - W / 2 + M;
         if (side === 'east') cut = camPos.x > cx + W / 2 - M;
       }
-      sides[side].scale.y = cut ? 0.06 : 1;
+      sides[side].scale.y = cut ? CUT : 1;
+      for (const h of sides[side].children) if (h.userData.piece === 'win') seeThroughWindow(h, cut);
     }
   }
+}
+
+const CUT = 0.06, GHOST = 0.28;   // lowered wall height (scale), opacity of a window in a lowered wall
+function seeThroughWindow(holder, on) {
+  holder.scale.y = on ? 1 / CUT : 1;          // undo the wall's scale: full height again
+  if (holder.userData.seeThrough === on) return;
+  holder.userData.seeThrough = on;
+  const sash = holder.getObjectByName('window');
+  holder.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let p = o; p && p !== holder; p = p.parent) if (p === sash) return;   // the sash stays solid
+    for (const m of [o.material, o.userData.baseMaterial]) {   // baseMaterial: while it glows (main.js setHighlight)
+      if (!m) continue;
+      m.transparent = on;
+      m.opacity = on ? GHOST : 1;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    }
+  });
 }
 
 // ------------------------------------------------------------ doors: fade, move, fade back

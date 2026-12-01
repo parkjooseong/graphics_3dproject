@@ -20,6 +20,7 @@ const MARGIN = 0.45;                    // player radius (0.35) + a little air
 const REPLAN = 0.25;                    // s between path updates
 const WIDTH = 0.55;                     // ribbon width, m
 const GOLD = 0xffc83d;
+const STICKY = 1.0;                     // m: the object the guide points at changes only for one this much closer
 
 // ------------------------------------------------------------ grid and A*
 class NavGrid {
@@ -250,6 +251,7 @@ export class Guide {
     this.markers = markers;
     this.on = false;
     this.grid = null;               // built on first use (needs every collider)
+    this.shown = null;              // the object the pin is over (see goal())
     this.t = REPLAN;
     this.ribbon = new Ribbon(scene);
     // a gold pin bobbing over the end of the path
@@ -293,7 +295,8 @@ export class Guide {
   goal(pos) {
     const s = this.m.stage, room = roomAt(pos.x, pos.z), target = this.m.places[s.target];
     const targetRoom = target.room ? Object.keys(ROOMS).find((k) => ROOMS[k] === target.room) : null;
-    // 1. an object the stage still needs, in this room (nearest first)
+    // 1. an object the stage still needs, in this room (nearest first). The one already shown wins
+    //    near-ties, so walking between two windows does not make the pin jump back and forth
     const p = new THREE.Vector3(pos.x, 0, pos.z);
     let best = null;
     for (const a of s.actions) {
@@ -302,10 +305,11 @@ export class Guide {
         if (it.obj.userData.interactable !== a) continue;
         const c = it.box.getCenter(new THREE.Vector3());
         if (roomAt(c.x, c.z) !== room) continue;
-        const d = Math.hypot(c.x - pos.x, c.z - pos.z);
-        if (!best || d < best.d) best = { d, action: a, box: it.box, c };
+        const d = Math.hypot(c.x - pos.x, c.z - pos.z) - (it === this.shown ? STICKY : 0);
+        if (!best || d < best.d) best = { d, action: a, box: it.box, c, it };
       }
     }
+    this.shown = best?.it ?? null;
     if (best) {
       const ap = approachPoint(p, best.box);
       return { to: [ap.x, ap.z], top: best.box.max.y + 0.45, mark: [best.c.x, best.c.z], action: best.action };
@@ -344,8 +348,9 @@ export class Guide {
     if (pts && pts.length > 1 && Math.hypot(g.to[0] - pos.x, g.to[1] - pos.z) > 0.3) this.ribbon.set(pts);
     else this.ribbon.mesh.visible = false;
     const [mx, mz] = g.mark ?? g.to;
-    this.pin.position.set(mx, 0, mz);
     this.pinY = (g.mark ? 0 : floorHeight(mx, mz)) + g.top;
+    // the height too: this frame is drawn with it (y = 0 here made the pin blink on the ground 4 times a second)
+    this.pin.position.set(mx, this.pinY + 0.12 * Math.sin(this.time * 4), mz);
     this.pin.visible = true;
     this.path = pts;               // for tests
   }

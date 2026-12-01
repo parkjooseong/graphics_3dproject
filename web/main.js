@@ -150,7 +150,9 @@ scene.add(marker);
 
 function setHighlight(obj, on) {
   obj.traverse((o) => {
-    if (!o.isMesh) return;
+    // only lit materials glow: an unlit one (the ventilation lamp's MeshBasicMaterial) or a sign
+    // outline (LineMaterial) has no emissive uniform, and giving it one breaks the renderer
+    if (!o.isMesh || !(o.userData.baseMaterial ?? o.material).emissive) return;
     if (on) {               // materials are shared between copies: give this one its own
       o.userData.baseMaterial ??= o.material;
       o.material = o.material.clone();
