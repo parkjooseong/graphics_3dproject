@@ -17,9 +17,10 @@ import { floorHeight } from './layout.js';
 import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
 import { Guide } from './guide.js';
 import { buildTownSigns, Signs } from './signs.js';
+import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide, bench, mouse
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide, bench, mouse, quiz, finish
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -212,7 +213,10 @@ stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts aga
 // guide mode (G or the button): a path to the next thing to do and the full list of actions (guide.js).
 // Off by default: normal play gives only the 문자, the broadcast and the number of actions left
 const guide = new Guide(scene, stages, actions, colliders, markers);
-guide.onChange((on) => stageHud.setGuide(on));
+guide.onChange((on) => {
+  stageHud.setGuide(on);
+  if (on && stages.state !== 'idle') stages.guideUsed = true;   // noted on the result screen's saved file
+});
 if (params.get('guide')) guide.toggle(true);
 if (params.get('guide')) window.guideForTest = guide;
 // signs: the one under the mouse is outlined, a hidden shelter sign shows through buildings (signs.js)
@@ -229,9 +233,31 @@ if (params.get('stagelog')) {                       // test option: record the m
 function startStages(i = 0) {
   stageHud.hideEnding();
   stages.reset();
+  stages.guideUsed = guide.on;
   teleport(stages.stages[i].spawn);
   stages.start(i, player.pos);
 }
+
+// ------------------------------------------------------------ quiz and result screen (quiz.js)
+// the same 4 questions before the first alert (no feedback) and after the ending (with the reasons),
+// then the time, mistakes and quiz score. ?quiz=0 turns both quizzes off; test runs (?t, ?nogate)
+// have them off unless ?quiz=1
+const quiz = new Quiz();
+const quizOn = params.get('quiz') ? params.get('quiz') !== '0' : !(params.get('t') || params.get('nogate'));
+let quizBefore = null, result = null;
+const endingEl = document.getElementById('ending');
+stages.on('ending', async () => {
+  const after = quizOn ? await quiz.ask('after') : null;
+  result = summarize(stages, quizBefore, after);
+  showResult(endingEl, result, stages.stages);
+  if (params.get('stagelog')) document.body.dataset.result = JSON.stringify(result);
+});
+function playAgain() {
+  quizBefore = null;           // a second play shows only the after-quiz score
+  startStages(0);
+}
+endingEl.querySelector('.again').onclick = playAgain;
+endingEl.querySelector('.save').onclick = () => result && saveResult(result);
 
 // pick the nearest object under the mouse. An interactable one is selected and the player walks up
 // to it and uses it (actions.js); for the ground or any other object (building, road, tree) the
@@ -310,7 +336,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' && !e.repeat) alerts.togglePhoneStyle();
   if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
   if (e.code === 'Enter') stages.skip();
-  if (e.code === 'KeyR' && stages.state === 'ending') startStages(0);
+  if (e.code === 'KeyR' && !endingEl.hidden) playAgain();
   if (e.code === 'F12') {
     e.preventDefault();
     const a = document.createElement('a');
@@ -459,7 +485,17 @@ const hudFps = document.getElementById('fps');
 const clock = new THREE.Clock();
 let frames = 0, fpsTime = 0;
 const firstStage = THREE.MathUtils.clamp(Number(params.get('stage') ?? 1), 1, stages.stages.length) - 1;   // ?stage=2 starts at 공습경보
-if (params.get('t') || params.get('nogate')) startStages(firstStage);
+if (params.get('t') || params.get('nogate')) {
+  startStages(firstStage);
+  if (params.get('finish')) {      // test option: jump to the ending with made-up records (?finish=1)
+    if (quizOn) quizBefore = (await quiz.ask('before')).filter(Boolean);
+    stages.records.forEach((r, i) => Object.assign(r, { cleared: true, time: [24.3, 41.8, 52.6, 18.2][i] ?? 30,
+      fails: i === 1 ? [{ kind: 'wrong', place: 'home', at: 12 }] : i === 2 ? [{ kind: 'missing', place: 'underground', at: 8 }, { kind: 'timeout', place: null, at: 60 }] : [] }));
+    stages.elapsed = 287;
+    stages.state = 'ending';
+    stages.emit('ending', stages.records);
+  }
+}
 else {
   // browsers allow sound only after a click or key press, so the first alert waits for one
   const gate = document.getElementById('gate');
@@ -470,6 +506,10 @@ else {
     gate.removeEventListener('click', go);
     gate.hidden = true;
     await sound.listener.context.resume().catch(() => {});
+    if (quizOn) {
+      const ans = await quiz.ask('before');
+      quizBefore = ans.skipped ? null : ans;
+    }
     startStages(firstStage);
   };
   addEventListener('keydown', go, true);

@@ -12,7 +12,7 @@
 //   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing', place, title, line }
 //                                (title = what went wrong, line = the answer and its reason)
 //   restart(stage)               the failed stage starts again (player goes back to stage.spawn)
-//   ending(records)              all stages cleared
+//   ending(records)              all stages cleared (then the after-quiz and the result screen: quiz.js)
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
 //   action(stage, id)            a required action was done (actions.js)
 
@@ -173,6 +173,7 @@ export class StageMachine {
 
   reset() {   // forget every result (play again from the start)
     this.state = 'idle';
+    this.elapsed = 0;           // seconds from the first alert to the ending, failed tries included (result screen)
     this.records = this.stages.map((s) => ({ id: s.id, name: s.name, fails: [], time: null, cleared: false }));
   }
 
@@ -224,6 +225,7 @@ export class StageMachine {
   }
 
   update(dt, pos) {
+    if (this.state !== 'idle' && this.state !== 'ending') this.elapsed += dt;
     if (this.state === 'running') {
       if (!this.held) this.timeLeft -= dt;
       const now = this.placesAt(pos);
