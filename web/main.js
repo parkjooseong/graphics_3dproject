@@ -20,9 +20,10 @@ import { buildTownSigns, Signs } from './signs.js';
 import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
+import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, phonehold, debug, at, guide, bench, mouse, quiz, finish
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, phonehold, debug, at, guide, bench, mouse, quiz, finish, bvhbench
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -233,6 +234,8 @@ if (params.get('guide')) guide.toggle(true);
 if (params.get('guide')) window.guideForTest = guide;
 // signs: the one under the mouse is outlined, a hidden shelter sign shows through buildings (signs.js)
 const signs = new Signs(scene, props, camera);
+new BvhView(scene, camera, signs, colliders);         // V: the BVH boxes by level, K: BVH off / on (bvhview.js)
+if (params.get('bvhbench')) bvhBench(signs, colliders, camera);
 renderer.domElement.addEventListener('pointermove', (e) => { signs.mouse = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerleave', () => { signs.mouse = null; });
 if (params.get('mouse')) signs.mouse = params.get('mouse').split(',').map(Number);   // test option: ?mouse=x,y

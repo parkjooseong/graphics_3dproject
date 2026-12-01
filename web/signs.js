@@ -10,6 +10,11 @@
 // every frame: the 8 corners are transformed and the min / max taken. Walls that hold signs
 // sink in cutaway() (interiors.js), so the boxes cannot be computed once.
 //
+// Both questions are asked against a BVH over the occluder boxes (bvh.js), not box by box: a ray
+// that misses a group's box skips every building in it. The view test before the occlusion ray is
+// my own frustum test too (bvh.js frustumPlanes / classifyBox, the p / n vertex test).
+// K switches the BVH off and on (box by box again) to compare the number of tests.
+//
 // Any object with userData.sign = { title, text, shelter? } is a sign (interiors.js, actions.js,
 // and the town signs built here). O turns the whole thing off, for the fps comparison (?bench=1).
 import * as THREE from 'three';
@@ -18,6 +23,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { label } from './interiors.js';
 import { mouseRay, raySlab, rayAABB, slabStats } from './physics.js';
+import { BVH, OUTSIDE, classifyBox, frustumPlanes } from './bvh.js';
 
 export const OUTLINE_LAYER = 2;      // only the main camera draws outlines, not the minimap
 const PAD = 0.04;                    // outline 4 cm outside the sign
@@ -120,7 +126,9 @@ export class Signs {
     const holds = (o) => this.signs.some((s) => { for (let p = s.obj; p; p = p.parent) if (p === o) return true; return false; });
     this.occluders = props.filter((p) => !SEE_THROUGH.some((k) => p.obj.name.includes(k))
       && p.box.max.y - p.box.min.y > 0.4 && !holds(p.obj)).map((p) => p.box);
-    this.frustum = new THREE.Frustum();
+    this.tree = new BVH(this.occluders);  // the boxes do not move (rest pose), so it is built once
+    this.useBVH = true;
+    this.planes = [];
   }
 
   resize() {
@@ -137,6 +145,7 @@ export class Signs {
   // true when an occluder box is entered in front of t (boxes the ray starts inside do not count:
   // the camera can be inside a tree's box)
   blocked(ray, t) {
+    if (this.useBVH) return this.tree.raycast(ray, t, (i, near) => near >= 0);
     for (const b of this.occluders) {
       const h = raySlab(ray, b);
       if (h && h.near >= 0 && h.near < t) return true;
@@ -167,11 +176,11 @@ export class Signs {
     }
 
     // 2. occlusion: shelter signs near the player and in view, hidden behind a building
-    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    frustumPlanes(this.camera, this.planes);
     const ray = new THREE.Ray(), centre = new THREE.Vector3();
     for (const s of this.signs) {
       let hidden = false;
-      if (s.live && s.info.shelter && s !== best && this.frustum.intersectsBox(s.box)) {
+      if (s.live && s.info.shelter && s !== best && classifyBox(this.planes, s.box) !== OUTSIDE) {
         s.box.getCenter(centre);
         if (centre.distanceTo(playerPos) < XRAY_RANGE) {
           ray.origin.copy(this.camera.position);
