@@ -48,6 +48,7 @@ export class Player {
     this.anim.play('idle');
     this.emote = 0;          // seconds left in a one-shot emote
     this.lookAt = null;      // point to turn toward while standing still
+    this.pose = null;        // clip to hold instead of idle while standing (phonecall.js: looking at the phone)
     this.onStep = [];        // observers: f(player), once per footstep
     this.stride = 0;
   }
@@ -84,7 +85,7 @@ export class Player {
       this.emote -= dt;
       if (speed > 0) this.emote = 0;
     }
-    if (this.emote <= 0) this.anim.play(speed === 0 ? 'idle' : sprint ? 'sprint' : 'walk');
+    if (this.emote <= 0) this.anim.play(speed === 0 ? (this.pose ?? 'idle') : sprint ? 'sprint' : 'walk');
     this.anim.update(dt);
   }
 }

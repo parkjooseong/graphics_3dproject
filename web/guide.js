@@ -1,10 +1,10 @@
 // Guide mode (G key or the button at the top left): help for players who do not know what to do yet.
-// Normal play gives no hints beyond the 문자 and the broadcast (the banner only says how many
-// actions are left). With guide mode on:
+// Normal play gives no hints beyond the 문자 and the broadcast (the banner shows only the alert's
+// name and the countdown). With guide mode on:
 //   - an arrow path on the ground leads to the next thing to do: an object the stage still needs
 //     in this room (생존가방, 방독면 ...), else the exit of a wrong room, else the target place
 //   - a bobbing pin floats over the end of the path, the target place's ring turns gold
-//   - the banner lists every action of the stage, done or not, and the stage's one-line guide
+//   - a small checklist at the top left lists every action of the stage and the place to go (stageview.js)
 //
 // The path is found with A* on a grid over the ground (0.5 m cells). A cell is blocked when it lies
 // inside a collider grown by the player's radius, or inside an entrance ring that is not the goal
