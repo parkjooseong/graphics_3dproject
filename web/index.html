@@ -166,6 +166,20 @@
   #flash.on { animation: siren-flash 8s ease-in-out infinite; }
   @keyframes siren-flash { 0% { opacity: 0.15; } 62% { opacity: 1; } 100% { opacity: 0.15; } }   /* 5 s up, 3 s down */
   #flash { box-shadow: inset 0 0 90px 22px rgba(255, 40, 40, 0.55); }
+  /* 핵 경보 (nuclear.js): the white flash and the "get down" prompt with its countdown */
+  #nuke-flash { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 6; }
+  #nuke-prompt { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 7; padding: 14px 26px 16px;
+                 border-radius: 12px; background: rgba(120, 20, 10, 0.88); color: #fff; text-align: center;
+                 box-shadow: 0 0 40px rgba(255, 200, 120, 0.6); animation: nuke-pulse 0.5s ease-in-out infinite alternate; }
+  #nuke-prompt.soft { animation: none; }
+  #nuke-prompt[hidden] { display: none; }
+  #nuke-prompt h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: 1px; }
+  #nuke-prompt button { padding: 8px 22px; border: 0; border-radius: 20px; background: #ffd35c; color: #1b2430;
+                        font-size: 18px; font-weight: 700; cursor: pointer; }
+  #nuke-prompt kbd { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.2); font-family: inherit; }
+  #nuke-prompt .bar { height: 6px; margin-top: 10px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+  #nuke-prompt .bar i { display: block; height: 100%; background: #ffd35c; transform-origin: left; }
+  @keyframes nuke-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.05); } }
   /* entering or leaving a shelter (interiors.js): black fade and a one-line note */
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }   /* first in <body>: the HUD stays on top */
   #place-note { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 4; padding: 10px 22px;
@@ -197,7 +211,7 @@
 <div id="hud" hidden>
   WASD / arrow keys move, Shift sprint, E wave, Enter 타이머 바로 시작 / skip message<br>
   Click: use an object (walks up to it) or walk there (also on the minimap), drag: turn camera, wheel: zoom<br>
-  Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임 끄기/켜기<br>
+  Space 문자 확인, P 폰 화면(갤럭시/아이폰), N 경보 깜빡임·핵 섬광 끄기/켜기, F 엎드리기 (핵 섬광)<br>
   G guide mode, B colliders, O sign outlines, M mute, F12 screenshot, ` this panel<br>
   selected: <b id="selected">-</b> &nbsp; <span id="fps"></span> &nbsp; <span id="signinfo"></span><br>
   <span id="bench"></span>
@@ -213,6 +227,8 @@
 <div id="stage-msg" hidden></div>
 <button id="guide-btn" title="안내 모드 (G)"><svg viewBox="0 0 24 24" fill="none" stroke="#ffc83d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="#ffc83d"/></svg>안내 모드 <b>꺼짐</b><kbd>G</kbd></button>
 <div id="flash"></div>
+<div id="nuke-flash"></div>
+<div id="nuke-prompt" hidden><h2>섬광!</h2><button>엎드리기<kbd>F</kbd></button><div class="bar"><i></i></div></div>
 <div id="place-note" hidden></div>
 <div id="caption" hidden>
   <div class="who"><svg viewBox="0 0 24 24" fill="#ffd35c"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>민방위 경보 방송</div>
@@ -244,8 +260,9 @@
   <h1>경보가 바뀌었다</h1>
   <p>경보는 휴대폰 위급재난문자, 사이렌, 민방위 경보 방송으로 전달됩니다.<br>소리를 켜 주세요. 모든 소리는 화면 자막으로도 나옵니다.</p>
   <div class="keys"><b>이동</b> WASD / 방향키 · <b>달리기</b> Shift · <b>클릭</b> 그곳으로 걷기 · <b>드래그</b> 시점 돌리기 · <b>휠</b> 확대<br>
-    <b>Space</b> 문자 확인 · <b>M</b> 소리 끄기 · <b>G</b> 안내 모드 (가야 할 길과 할 일 표시)</div>
-  <p class="quiz-note">시작하면 먼저 경보별 행동요령 퀴즈 4문제를 풉니다. 대피를 마친 뒤 같은 퀴즈를 다시 풀고 결과를 봅니다.</p>
+    <b>Space</b> 문자 확인 · <b>F</b> 엎드리기 · <b>M</b> 소리 끄기 · <b>G</b> 안내 모드 (가야 할 길과 할 일 표시)<br>
+    <b>N</b> 화면 깜빡임과 핵 섬광 약하게 (빛에 민감한 분)</div>
+  <p class="quiz-note">시작하면 먼저 경보별 행동요령 퀴즈 5문제를 풉니다. 대피를 마친 뒤 같은 퀴즈를 다시 풀고 결과를 봅니다.</p>
   <div class="go">클릭하거나 아무 키나 눌러 시작</div>
 </div>
 <div id="quiz" hidden></div>

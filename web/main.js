@@ -18,6 +18,7 @@ import { approachPoint, groundDistance, Interactions, REACH } from './actions.js
 import { Guide } from './guide.js';
 import { buildTownSigns, Signs } from './signs.js';
 import { Quiz, saveResult, showResult, summarize } from './quiz.js';
+import { NuclearFlash } from './nuclear.js';
 
 const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, debug, at, guide, bench, mouse, quiz, finish
@@ -224,6 +225,9 @@ const signs = new Signs(scene, props, camera);
 renderer.domElement.addEventListener('pointermove', (e) => { signs.mouse = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerleave', () => { signs.mouse = null; });
 if (params.get('mouse')) signs.mouse = params.get('mouse').split(',').map(Number);   // test option: ?mouse=x,y
+// 핵 경보: the flash once the player is outdoors, F to get down, the blast and the fallout (nuclear.js)
+const nuclear = new NuclearFlash(scene, renderer, stages, player, { sky, lighting, audio: alerts.audio,
+  flashes: () => alerts.flashes, note: (text) => doors.showNote(text) });
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
@@ -239,7 +243,7 @@ function startStages(i = 0) {
 }
 
 // ------------------------------------------------------------ quiz and result screen (quiz.js)
-// the same 4 questions before the first alert (no feedback) and after the ending (with the reasons),
+// the same 5 questions before the first alert (no feedback) and after the ending (with the reasons),
 // then the time, mistakes and quiz score. ?quiz=0 turns both quizzes off; test runs (?t, ?nogate)
 // have them off unless ?quiz=1
 const quiz = new Quiz();
@@ -331,6 +335,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) signs.setEnabled(!signs.enabled);   // sign outlines off / on (fps comparison)
   if (e.code === 'Backquote' && !e.repeat) hud.hidden = !hud.hidden;   // developer panel
   if (e.code === 'KeyE' && !e.repeat) player.wave();
+  if (e.code === 'KeyF' && !e.repeat && nuclear.getDown()) { walkTarget = null; using = null; }   // 핵 경보 섬광: 엎드리기
   if (e.code === 'KeyM' && !e.repeat) { sound.toggleMute(); alerts.setMuted(sound.muted); }
   if (e.code === 'Space') { e.preventDefault(); alerts.dismissPhone(); }
   if (e.code === 'KeyP' && !e.repeat) alerts.togglePhoneStyle();
@@ -412,6 +417,7 @@ function demoStep(t, dt) {
 
 // ------------------------------------------------------------ loop
 let simT = 0;
+let lookPitch = null;      // the camera pitch before the nuclear flash raised it
 if (params.get('soundlog')) sound.log = [];
 function step(dt) {
   simT += dt;
@@ -420,9 +426,11 @@ function step(dt) {
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const before = player.pos.clone();
   doors.update(dt, player.pos);
-  if (doors.locked) walkTarget = null;                  // no walking while the screen goes black
-  player.update(dt, doors.locked ? new THREE.Vector3() : moveInput(), sprint);
+  const still = doors.locked || nuclear.lockMove;      // no walking while the screen goes black or lying down
+  if (still) walkTarget = null;
+  player.update(dt, still ? new THREE.Vector3() : moveInput(), sprint);
   player.pos.y = floorHeight(player.pos.x, player.pos.z);   // 0 except on the lobby stairs
+  nuclear.update(dt, player.pos);                       // after the height: lying down lifts the body a little
   updateElevator(dt, player.pos);
   if (walkTarget) {                                     // blocked by a wall for a while: give up
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z);
@@ -438,7 +446,15 @@ function step(dt) {
   }
   marker.visible = walkTarget !== null;
   if (walkTarget) marker.position.copy(walkTarget).setY(0.02);
+  if (nuclear.lookUp) {                                 // 핵 섬광: the camera looks up at the horizon for a while
+    lookPitch ??= cam.pitch;
+    cam.pitch += (0.08 - cam.pitch) * (1 - Math.exp(-3 * dt));
+  } else if (lookPitch !== null) {                      // then back to where the player had it
+    cam.pitch += (lookPitch - cam.pitch) * (1 - Math.exp(-3 * dt));
+    if (Math.abs(lookPitch - cam.pitch) < 0.01) lookPitch = null;
+  }
   updateCamera(dt);
+  if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
@@ -489,8 +505,9 @@ if (params.get('t') || params.get('nogate')) {
   startStages(firstStage);
   if (params.get('finish')) {      // test option: jump to the ending with made-up records (?finish=1)
     if (quizOn) quizBefore = (await quiz.ask('before')).filter(Boolean);
-    stages.records.forEach((r, i) => Object.assign(r, { cleared: true, time: [24.3, 41.8, 52.6, 18.2][i] ?? 30,
-      fails: i === 1 ? [{ kind: 'wrong', place: 'home', at: 12 }] : i === 2 ? [{ kind: 'missing', place: 'underground', at: 8 }, { kind: 'timeout', place: null, at: 60 }] : [] }));
+    stages.records.forEach((r, i) => Object.assign(r, { cleared: true, time: [24.3, 41.8, 52.6, 47.5, 18.2][i] ?? 30,
+      fails: i === 1 ? [{ kind: 'wrong', place: 'home', at: 12 }] : i === 2 ? [{ kind: 'missing', place: 'underground', at: 8 }, { kind: 'timeout', place: null, at: 60 }]
+      : i === 3 ? [{ kind: 'flash', place: null, at: 21 }] : [] }));
     stages.elapsed = 287;
     stages.state = 'ending';
     stages.emit('ending', stages.records);
