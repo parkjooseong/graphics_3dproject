@@ -80,7 +80,7 @@ export class StageHud {
     this.guide = false;          // guide mode (guide.js): list every action and show the stage's guide line
     this.msg = document.getElementById('stage-msg');
     this.end = document.getElementById('ending');
-    this.steps.innerHTML = machine.stages.map((s) => `<span>${s.name.replace('경보', '')}</span>`).join('');
+    this.steps.innerHTML = machine.stages.map((s) => `<span>${s.name.replace('경보', '').trim()}</span>`).join('');
 
     machine.on('alert', (s, attempt) => {
       this.root.hidden = false;

@@ -1,5 +1,5 @@
 // Alert stages and the state machine that runs them in order.
-//   경계 -> 공습 -> 화생방 -> 해제 -> survival ending
+//   경계 -> 공습 -> 화생방 -> 핵 -> 해제 -> survival ending
 // Each stage has a time limit. Entering the target place clears it (later: also the
 // required actions). Timing out or entering a wrong place fails it: the right answer
 // and the reason are shown in one line, then the same stage starts again from its alert.
@@ -9,7 +9,8 @@
 //   alert(stage, attempt)        a stage starts (first time or after a failure)
 //   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert)
 //   clear(stage, record)         target reached and every action done
-//   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing', place, title, line }
+//   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing' | 'flash', place, title, line }
+//                                ('flash' = did not get down when the nuclear flash came: nuclear.js)
 //                                (title = what went wrong, line = the answer and its reason)
 //   restart(stage)               the failed stage starts again (player goes back to stage.spawn)
 //   ending(records)              all stages cleared (then the after-quiz and the result screen: quiz.js)
@@ -33,6 +34,7 @@ export const ACTIONS = {
   'gas-mask':        '방독면 쓰기',
   'close-windows':   '문과 창문 닫기',
   'ventilation-off': '환기장치 끄기',
+  'seal-vents':      '환기구 막기',
 };
 
 // Places the stages ask for. The three shelters are rooms behind an entrance (layout.js):
@@ -54,7 +56,7 @@ export const PLACES = {
 //   sms        위급재난문자 text, real style "[행정안전부] 오늘 14:05 ○○지역에 경계경보 발령. ..."
 //   broadcast  민방위 경보 방송 up to the key instruction, one sentence per line, in the order of
 //              the official 방송문안; the stage timer waits until it is heard (Enter starts it now)
-//   siren      공습 (and later 핵): 파상음 1분 between `broadcast` and `after`
+//   siren      공습 and 핵: 파상음 1분 between `broadcast` and `after`
 //   after      the rest of the broadcast, heard while the timer runs
 //   repeat     broadcast + after once more from the start (경보해제)
 //   {time} {region} {prev} are filled in when the alert goes out. The voice lines carry no clock
@@ -130,8 +132,36 @@ export const STAGES = [
     answer: '정답: 상가 건물 위층. 방독면을 쓰고 지하에서 나와 계단으로 높은 층 실내에 간 뒤 문과 창문을 닫고 환기장치를 끕니다.',
   },
   {
-    id: 'all-clear', name: '경보해제',
+    // 핵 경보 (국민안전24 비상대비 행동요령 4) 핵 경보 발령 시): 생존가방을 가지고 지하철역 등 지하 깊은
+    // 곳으로, 고층 건물에서는 계단으로. 섬광을 보면 폭풍이 오기 전 몇 초 안에 그 자리에 엎드리거나
+    // 건물 안으로 (flash: nuclear.js), 대피한 뒤에는 출입구와 환기구를 막아 낙진이 들어오지 않게 한다.
+    // 민방위기본법 시행규칙의 방송문안에는 핵 경보가 없어서 공습경보 문안의 순서를 따랐다.
+    id: 'nuclear', name: '핵 경보',
     spawn: ROOMS.upstairs.inside.arrive,      // upstairs after the 화생방경보
+    alert: { siren: true,
+             sms: '[행정안전부] 오늘 {time} {region}에 핵 경보 발령. 계단을 이용해 가까운 지하 대피소로 즉시 대피하시기 바랍니다. 섬광이 보이면 그 자리에 엎드리십시오.',
+             broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 핵 경보를 발령합니다.',
+               '{region}에 적의 핵 공격이 임박하였으므로 핵 경보를 발령합니다.'],
+             after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 핵 경보를 발령합니다.',
+               '국민 여러분께서는 엘리베이터 대신 계단을 이용하여 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
+               '섬광이 보이면 그 자리에 엎드려 두 손으로 눈과 귀를 막고 입을 벌리시기 바랍니다.',
+               '대피한 뒤에는 출입구와 환기구를 막아 낙진이 들어오지 않게 하시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
+    target: 'underground',
+    wrong: [
+      { place: 'home', why: '지상 주택은 핵 폭발의 폭풍과 열, 방사선을 막지 못합니다. 지하 깊은 곳으로 가세요.' },
+      { place: 'upstairs', why: '지상 건물의 높은 층은 폭풍과 유리 파편에 가장 위험합니다. 지하 깊은 곳으로 가세요.' },
+      { place: 'plaza', why: '트인 광장에서는 섬광과 열, 낙진을 그대로 맞습니다. 지하 깊은 곳으로 가세요.' },
+      { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
+    ],
+    actions: ['seal-vents'],
+    flash: true,      // nuclear.js: a flash in the sky once the player is outdoors; F = get down
+    guide: '계단으로 내려가 지하 대피소로 가세요. 섬광이 보이면 바로 엎드리고(F), 대피소에 도착하면 환기구를 막으세요.',
+    summary: '핵 경보: 계단으로 지하 대피소로, 섬광이 보이면 엎드리기, 환기구 막기',
+    answer: '정답: 지하 대피소. 계단으로 내려와 지하 깊은 곳에 대피하고, 섬광이 보이면 바로 엎드리며, 도착하면 환기구를 막아 낙진을 막습니다.',
+  },
+  {
+    id: 'all-clear', name: '경보해제',
+    spawn: ROOMS.underground.inside.arrive,   // in the shelter after the 핵 경보
     alert: { siren: false,
              sms: '[행정안전부] 오늘 {time} {region}에 발령된 {prev} 해제. 방송을 계속 들으시며 피해 복구와 구조 활동에 협조해 주시기 바랍니다.',
              broadcast: ['국민 여러분!', '여기는 중앙민방위경보통제소입니다.', '실제 {prev}를 해제합니다.',
@@ -168,6 +198,7 @@ export class StageMachine {
     this.inside = new Set();    // places the player is in now (to find "enter" moments)
     this.holdOnAlert = false;   // true: each stage's timer waits for releaseTimer()
     this.held = false;
+    this.frozen = false;        // true: the countdown stops for a moment (nuclear.js: lying down until the blast passes)
     this.reset();
   }
 
@@ -199,6 +230,7 @@ export class StageMachine {
     this.index = i;
     this.state = 'running';
     this.timeLeft = this.timeLimit;
+    this.frozen = false;
     this.held = this.holdOnAlert;   // alert delivery calls releaseTimer() after the key broadcast
     this.arrived = false;
     this.done = new Set();
@@ -227,7 +259,7 @@ export class StageMachine {
   update(dt, pos) {
     if (this.state !== 'idle' && this.state !== 'ending') this.elapsed += dt;
     if (this.state === 'running') {
-      if (!this.held) this.timeLeft -= dt;
+      if (!this.held && !this.frozen) this.timeLeft -= dt;
       const now = this.placesAt(pos);
       for (const id of now) if (!this.inside.has(id)) this.enter(id);
       this.inside = now;

@@ -1,5 +1,5 @@
 // Before / after quiz on what to do in each alert, and the result screen.
-//   before  right after the start screen: the same 4 questions with no feedback (what the player knows now)
+//   before  right after the start screen: the same 5 questions with no feedback (what the player knows now)
 //   after   after the survival ending: each answer is marked right or wrong with the official reason
 //   result  time, mistakes and first-try clears per alert (stages.js records) + quiz score before -> after
 // The answers follow 행정안전부 국민재난안전포털 (safekorea.go.kr) 민방공 경보 행동요령, the same source
@@ -38,6 +38,17 @@ export const QUESTIONS = [
       '방독면은 나중에 쓰고 먼저 넓은 광장으로 뛰어나간다',
     ],
     why: '화학 가스는 공기보다 무거워 지하와 낮은 곳에 고입니다. 방독면을 쓰고 피부를 가린 뒤 높은 층 실내로 옮기고, 문과 창문을 닫고 환기장치를 꺼서 밀폐합니다.',
+  },
+  {
+    alert: '핵 경보',
+    q: '핵 경보가 발령되어 지하 대피소로 가는 길에, 먼 하늘에서 눈부신 섬광이 번쩍였습니다. 가장 알맞은 행동은?',
+    options: [
+      '그 자리에 바로 엎드려 두 손으로 눈과 귀를 막고 입을 벌린다',
+      '무슨 일인지 알 수 있도록 섬광이 난 쪽을 바라본다',
+      '폭풍이 오기 전에 탁 트인 광장으로 뛰어간다',
+      '가까운 건물의 엘리베이터를 타고 높은 층으로 올라간다',
+    ],
+    why: '핵 폭발의 섬광을 보면 폭풍이 오기 전 몇 초 안에 그 자리에 엎드리거나 건물 안으로 피합니다. 두 손으로 눈과 귀를 막고 입을 벌리며 배가 바닥에 닿지 않게 합니다. 폭풍이 지나가면 지하 깊은 곳으로 대피하고 출입구와 환기구를 막아 낙진을 막습니다.',
   },
   {
     alert: '경보해제',
@@ -143,7 +154,7 @@ export class Quiz {
 }
 
 const score = (answers) => answers.filter((a) => a.right).length;
-const FAIL_KIND = { timeout: '시간 초과', wrong: '틀린 장소', missing: '준비물 빠뜨림' };
+const FAIL_KIND = { timeout: '시간 초과', wrong: '틀린 장소', missing: '준비물 빠뜨림', flash: '섬광 때 안 엎드림' };
 
 // numbers for the result screen and the saved file
 export function summarize(machine, before, after) {
@@ -186,7 +197,7 @@ export function showResult(root, res, stages) {
   const quizSub = res.quizBefore === null ? '대피 후 퀴즈 정답 수' : `대피 전 → 후 정답 수 (${res.questions}문제)`;
   root.querySelector('.tiles').replaceChildren(
     tile('걸린 시간', mmss(res.totalTime), '실패한 시도까지 모두 포함'),
-    tile('실수', `${res.mistakes}회`, '시간 초과 · 틀린 장소 · 준비물'),
+    tile('실수', `${res.mistakes}회`, '시간 초과 · 틀린 장소 · 준비물 · 섬광'),
     tile('한 번에 통과', `${res.firstTry} / ${res.stages}`, '실수 없이 60초 안에 통과한 경보'),
     tile('퀴즈', quiz, quizSub));
   root.querySelector('tbody').replaceChildren(...res.rows.map((r, i) => {

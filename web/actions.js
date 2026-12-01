@@ -2,6 +2,7 @@
 //   경계경보  집: 라디오 켜기, 가스 밸브 잠그기, 방독면 점검
 //   공습경보  집: 생존가방 챙기기 (then the underground shelter)
 //   화생방경보 지하 대피소: 방독면 쓰기 / 위층 사무실: 문과 창문 닫기, 환기장치 끄기
+//   핵 경보   지하 대피소: 환기구 막기 (비닐과 알루미늄 테이프, 낙진 차단)
 //
 // Only these objects are interactable (they glow yellow when picked, main.js). Clicking one walks
 // the player up to it; within reach it is used. An object the current stage asks for changes
@@ -98,6 +99,7 @@ export class Interactions {
       Math.abs(p.box.getCenter(new THREE.Vector3()).x - ROOMS[room].center[0]) < ROOMS[room].size[0] / 2 + 1);
     this.buildHome(find);
     this.buildShelter();
+    this.buildVent();
     this.buildOffice(walls.upstairs);
     this.attachments();
 
@@ -216,6 +218,51 @@ export class Interactions {
       did: '방독면을 썼습니다. 턱부터 밀착하고 끈을 조인 뒤 정화통 입구를 막고 숨을 들이쉬어 확인합니다.',
       info: '방독면 보관함: 대피소에는 주민용 방독면이 비치되어 있습니다.',
       again: '방독면을 이미 쓰고 있습니다.', sound: 'cloth' });
+  }
+
+  // ---------------------------------------------------------- 지하 대피소 (핵 경보)
+  // an air vent high on the north wall with a roll of aluminium tape and folded plastic sheet on a
+  // small box under it. Sealed = the sheet covers the grille, taped down on all four edges
+  buildVent() {
+    const u = ROOMS.underground;
+    const x = u.center[0] + 4.8, z = u.center[1] - u.size[1] / 2 + 0.16;   // north wall, between two columns
+    const vent = new THREE.Group();
+    vent.position.set(x, 0, z);
+    const W = 0.9, H = 0.55, Y = 1.75;
+    vent.add(mesh(new THREE.BoxGeometry(W + 0.08, H + 0.08, 0.05), grey, [0, Y, 0.025]));
+    for (let i = 0; i < 6; i++) {                     // slanted slats of the grille
+      const slat = mesh(new THREE.BoxGeometry(W - 0.06, 0.035, 0.07), dark, [0, Y - H / 2 + 0.07 + i * 0.083, 0.06]);
+      slat.rotation.x = -0.6;
+      vent.add(slat);
+    }
+    const label = plate('환기구', 0.42, 0.12, { bg: '#24303a', fg: '#fff', px: 120 });
+    label.position.set(0, Y + H / 2 + 0.14, 0.03);
+    // the cover: a milky plastic sheet and four strips of aluminium tape
+    const sheetMat = new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.35, transparent: true, opacity: 0.82 });
+    const tapeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.25, metalness: 0.85 });
+    const cover = new THREE.Group();
+    cover.add(mesh(new THREE.BoxGeometry(W + 0.2, H + 0.2, 0.01), sheetMat, [0, Y, 0.105]));
+    for (const [w, h, dx, dy] of [[W + 0.3, 0.07, 0, H / 2 + 0.1], [W + 0.3, 0.07, 0, -H / 2 - 0.1],
+                                  [0.07, H + 0.3, W / 2 + 0.1, 0], [0.07, H + 0.3, -W / 2 - 0.1, 0]]) {
+      cover.add(mesh(new THREE.BoxGeometry(w, h, 0.012), tapeMat, [dx, Y + dy, 0.115]));
+    }
+    // supplies on a box below: a roll of tape and a folded sheet (gone once used)
+    const crate = mesh(new THREE.BoxGeometry(0.55, 0.45, 0.4), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.8 }), [0, 0.225, 0.3]);
+    const roll = mesh(new THREE.TorusGeometry(0.06, 0.03, 10, 20), tapeMat, [-0.12, 0.48, 0.3]);
+    roll.rotation.x = Math.PI / 2;
+    const folded = mesh(new THREE.BoxGeometry(0.24, 0.05, 0.2), sheetMat, [0.1, 0.475, 0.3]);
+    const supplies = new THREE.Group();
+    supplies.add(roll, folded);
+    vent.add(label, cover, crate, supplies);
+    this.root.add(vent);
+    vent.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(crate);
+    this.colliders.push({ type: 'box', lo: [b.min.x, b.min.z], hi: [b.max.x, b.max.z], height: 0.45 });
+    this.pick('seal-vents', vent, new THREE.Box3().setFromObject(vent).expandByScalar(0.05));
+    this.add('seal-vents', [vent], (sealed) => { cover.visible = sealed; supplies.visible = !sealed; }, {
+      did: '비닐로 환기구를 덮고 알루미늄 테이프로 틈을 막았습니다. 낙진이 들어오지 않습니다.',
+      info: '환기구: 바깥 공기가 들어오는 곳입니다. 핵 공격 뒤에는 막아서 낙진이 들어오지 않게 합니다.',
+      again: '환기구는 이미 막혀 있습니다.', sound: 'cloth' });
   }
 
   // ---------------------------------------------------------- 위층 사무실 (화생방경보)
