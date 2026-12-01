@@ -52,7 +52,7 @@ scene.background = sky;
 scene.fog = new THREE.FogExp2(sky, 0.014);
 
 // image-based ambient light from an HDRI (Poly Haven, CC0)
-const hdr = await new RGBELoader().loadAsync('../assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr');
+const hdr = await new RGBELoader().loadAsync('../assets/hdri/kloofendal_overcast_puresky_1k.hdr');   // overcast: flat grey light, no blue sky
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromEquirectangular(hdr).texture;
 scene.environmentIntensity = 0.45;          // less light from a sky full of smoke
@@ -527,7 +527,7 @@ function step(dt) {
   }
   updateCamera(dt);
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
-  atmosphere.update(dt, camera.position, player.pos);
+  atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });

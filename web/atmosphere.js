@@ -1,13 +1,17 @@
 // The town at war: a smoky sky with moving clouds, smoke columns from fires far away, a burning car
-// in town, embers in the air and far explosions now and then. Nothing here is an asset file:
+// in town, embers in the air, far explosions and a jet now and then:
 //   WarSky      a sphere around the camera drawn with its own shader: a gradient from the hazy
 //               horizon (the `sky` Color, which is also the fog colour, so the town fades into it)
 //               to a dark smoky top, and clouds from fractal value noise (fbm) seen on a plane
 //               high above (direction / height), drifting with the wind. A far explosion lights
 //               the clouds near the horizon in its direction for a moment.
-//   Smoke       one THREE.Points per fire: particles rise, grow and fade (a soft round sprite made
-//               on a canvas), with an orange glow at the bottom that flickers.
+//   Smoke       one THREE.Points per fire: particles rise, grow, turn and fade, with flames at the
+//               bottom that flicker. The sprites come from texture atlases (2 x 2 tiles of the
+//               Kenney Particle Pack, CC0): each particle picks a tile and an angle, and the
+//               fragment shader rotates gl_PointCoord and maps it into that tile.
 //   Embers      small orange sparks drifting up around the player.
+//   Sounds      the burning car crackles (a loop, louder and panned by where it is from the
+//               player), far explosions rumble after their flash, a jet passes over now and then.
 // Indoors (the shelter rooms) none of this is drawn: main.js calls setIndoor.
 // The nuclear stage changes the same `sky` Color (nuclear.js setDusk), and the dome follows it.
 import * as THREE from 'three';
@@ -18,6 +22,8 @@ const ZENITH = new THREE.Color('#3f4048');          // smoke-dark top of the sky
 const FAR_FIRES = [[-95, -80, 1.6], [70, -110, 2.0], [120, 30, 1.3], [-120, 60, 1.5], [20, 120, 1.2]];
 const CAR_FIRE = [-26, -32];                         // the sedan on the road south-west of the plaza (scene.json)
 const BOOM_EVERY = [7, 16];                          // s between far explosions (random in this range)
+const JET_EVERY = [35, 70];                          // s between jets passing over
+const TEX = '../assets/textures/particles/';
 
 // ------------------------------------------------------------ sky dome
 const skyVert = /* glsl */`
@@ -68,37 +74,36 @@ const skyFrag = /* glsl */`
   }`;
 
 // ------------------------------------------------------------ smoke and fire particles
-function softDot() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.45, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  return t;
-}
 const pointVert = /* glsl */`
-  attribute float aSize, aAlpha;
+  attribute float aSize, aAlpha, aTile, aRot;
   attribute vec3 aColor;
   uniform float uScale;
-  varying float vAlpha;
+  varying float vAlpha, vTile, vRot;
   varying vec3 vColor;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_PointSize = aSize * uScale / -mv.z;           // size in metres -> pixels at this distance
     gl_Position = projectionMatrix * mv;
-    vAlpha = aAlpha; vColor = aColor;
+    vAlpha = aAlpha; vColor = aColor; vTile = aTile; vRot = aRot;
   }`;
 const pointFrag = /* glsl */`
   uniform sampler2D uMap;
-  varying float vAlpha;
+  uniform float uAtlas;                              // 1 = the map is a 2 x 2 atlas, 0 = one picture
+  varying float vAlpha, vTile, vRot;
   varying vec3 vColor;
   void main() {
-    float a = texture2D(uMap, gl_PointCoord).a * vAlpha;
+    // turn the sprite by vRot around its centre; corners that leave the square are cut
+    vec2 p = gl_PointCoord - 0.5;
+    float c = cos(vRot), s = sin(vRot);
+    p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+    if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) discard;
+    vec2 uv = p;
+    if (uAtlas > 0.5) {                              // tile 0 1 / 2 3 of the atlas (image rows go down)
+      vec2 cell = vec2(mod(vTile, 2.0), floor(vTile / 2.0));
+      uv = (vec2(p.x, 1.0 - p.y) * 0.998 + 0.001 + cell) * 0.5;
+      uv.y = 1.0 - uv.y;
+    }
+    float a = texture2D(uMap, uv).a * vAlpha;
     if (a < 0.01) discard;
     gl_FragColor = vec4(vColor, a);
     #include <colorspace_fragment>
@@ -106,18 +111,24 @@ const pointFrag = /* glsl */`
 
 class Particles {
   // n particles; blending: THREE.NormalBlending (smoke) or AdditiveBlending (fire, embers)
-  constructor(n, map, blending) {
+  // map: a 2 x 2 atlas (atlas = true; each particle's tile 0..3) or one picture
+  constructor(n, map, blending, atlas = false) {
     this.n = n;
     const geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(n * 3);
     this.size = new Float32Array(n);
     this.alpha = new Float32Array(n);
     this.color = new Float32Array(n * 3);
+    this.tile = new Float32Array(n).map(() => Math.floor(Math.random() * 4));
+    this.rot = new Float32Array(n).map(() => Math.random() * Math.PI * 2);
+    this.spin = new Float32Array(n).map(() => (Math.random() - 0.5) * 0.8);   // rad/s
+    geo.setAttribute('aTile', new THREE.BufferAttribute(this.tile, 1));
+    geo.setAttribute('aRot', new THREE.BufferAttribute(this.rot, 1));
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
     geo.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1));
     geo.setAttribute('aColor', new THREE.BufferAttribute(this.color, 3));
-    this.uniforms = { uMap: { value: map }, uScale: { value: 600 } };
+    this.uniforms = { uMap: { value: map }, uScale: { value: 600 }, uAtlas: { value: atlas ? 1 : 0 } };
     this.points = new THREE.Points(geo, new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: pointVert, fragmentShader: pointFrag,
       transparent: true, depthWrite: false, blending }));
@@ -127,16 +138,18 @@ class Particles {
   }
   commit() {
     const a = this.points.geometry.attributes;
-    for (const k of ['position', 'aSize', 'aAlpha', 'aColor']) a[k].needsUpdate = true;
+    for (const k of ['position', 'aSize', 'aAlpha', 'aColor', 'aRot', 'aTile']) a[k].needsUpdate = true;
   }
 }
 
-// one smoke column (and its fire glow) at (x, z); k = how big
+// one smoke column (and its fire glow) at (x, z); k = how big. maps = { smoke, fire } atlases
 class Fire {
-  constructor(x, z, k, map, { smoke = 60, height = 60, near = false } = {}) {
+  constructor(x, z, k, maps, { smoke = 60, height = 60, near = false } = {}) {
     this.x = x; this.z = z; this.k = k; this.height = height * k;
-    this.smoke = new Particles(smoke, map, THREE.NormalBlending);
-    this.fire = new Particles(near ? 40 : 8, map, THREE.AdditiveBlending);
+    this.smoke = new Particles(smoke, maps.smoke, THREE.NormalBlending, true);
+    this.fire = new Particles(near ? 40 : 8, maps.fire, THREE.AdditiveBlending, true);
+    // flames: tiles 0-2 of the fire atlas (tile 3 is a spark), nearly upright
+    for (let i = 0; i < this.fire.n; i++) { this.fire.tile[i] = i % 3; this.fire.rot[i] = (Math.random() - 0.5) * 0.5; }
     this.near = near;
     this.group = new THREE.Group();
     this.group.add(this.smoke.points, this.fire.points);
@@ -165,6 +178,7 @@ class Fire {
       s.pos[i * 3 + 2] = this.z + wind[1] * y * 0.5 + sz * (0.4 + a * H * 0.12);
       s.size[i] = (this.near ? 1.2 : 9) * k * (0.6 + a * 3.2);
       s.alpha[i] = Math.min(1, a * 8) * (1 - a * a) * (this.near ? 0.75 : 0.95);
+      s.rot[i] += s.spin[i] * dt;                       // puffs turn slowly as they rise
       const dark = 0.08 + a * 0.2;                      // black at the bottom, grey up high
       s.color.set([dark, dark * 0.95, dark * 0.92], i * 3);
     }
@@ -209,22 +223,75 @@ export class Atmosphere {
     this.sky.frustumCulled = false;
     this.root.add(this.sky);
 
-    const map = softDot();
-    this.fires = FAR_FIRES.map(([x, z, k]) => new Fire(x, z, k, map));
-    this.fires.push(new Fire(carPos[0], carPos[1], 1, map, { smoke: 50, height: 9, near: true }));
+    const load = (f) => { const t = new THREE.TextureLoader().load(TEX + f); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const maps = { smoke: load('smoke_atlas.png'), fire: load('fire_atlas.png') };
+    this.fires = FAR_FIRES.map(([x, z, k]) => new Fire(x, z, k, maps));
+    this.fires.push(new Fire(carPos[0], carPos[1], 1, maps, { smoke: 50, height: 9, near: true }));
+    // a burn mark on the road under the car (Kenney scorch_02), just above the asphalt
+    const scorch = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({
+      map: load('scorch.png'), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2 }));
+    scorch.rotation.x = -Math.PI / 2;
+    scorch.position.set(carPos[0], 0.03, carPos[1]);
+    this.root.add(scorch);
     for (const f of this.fires) this.root.add(f.group);
     // the burning car lights the road around it (a light that is always there: no shader rebuilds)
     this.carLight = new THREE.PointLight(0xff7a2a, 6, 12, 1.6);
     this.carLight.position.set(carPos[0], 1.2, carPos[1]);
     this.root.add(this.carLight);
 
-    this.embers = new Particles(120, map, THREE.AdditiveBlending);
+    this.embers = new Particles(120, maps.fire, THREE.AdditiveBlending, true);
+    this.embers.tile.fill(3);                           // the spark tile
     this.root.add(this.embers.points);
     this.center = new THREE.Vector3();
     for (let i = 0; i < this.embers.n; i++) this.respawnEmber(i, true);
 
     this.nextBoom = 4;
     this.flash = 0;
+    // a recorded far explosion ("Explosion somewhere far" by pauliuw, CC0, OpenGameArt); until it
+    // loads (or if it fails) the rumble is synthesized
+    this.boomBuffer = null;
+    const sound = (f) => fetch('../assets/sounds/' + f).then((r) => r.arrayBuffer()).then((b) => audio.ctx.decodeAudioData(b));
+    if (audio) {
+      sound('explosion_far.mp3').then((buf) => { this.boomBuffer = buf; }).catch(() => {});
+      // the burning car: "Trees and bush burning in a wildfire" by Legand569 (CC0, Freesound), 24 s loop
+      sound('fire_loop.mp3').then((buf) => this.startFireLoop(buf)).catch(() => {});
+      // "Jet Plane Flyby" by qubodup (CC0, Freesound)
+      sound('jet_flyby.mp3').then((buf) => { this.jetBuffer = buf; }).catch(() => {});
+    }
+    this.carPos = new THREE.Vector3(carPos[0], 1, carPos[1]);
+    this.nextJet = 20;
+  }
+
+  // the fire's crackle never stops; its volume and left/right follow the player (update)
+  startFireLoop(buf) {
+    const c = this.audio.ctx;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    this.fireGain = c.createGain();
+    this.fireGain.gain.value = 0;
+    this.firePan = c.createStereoPanner();
+    src.connect(this.fireGain).connect(this.firePan).connect(this.audio.out);   // not tracked: stopAll() leaves it
+    src.start();
+  }
+
+  // a jet passes over the town: the sound sweeps from one side to the other
+  jet() {
+    const a = this.audio;
+    if (!this.jetBuffer || !a?.running || !this.root.visible) return;
+    const c = a.ctx, t0 = c.currentTime + 0.05, len = this.jetBuffer.duration;
+    const src = c.createBufferSource();
+    src.buffer = this.jetBuffer;
+    const pan = c.createStereoPanner();
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    pan.pan.setValueAtTime(-0.8 * dir, t0);
+    pan.pan.linearRampToValueAtTime(0.8 * dir, t0 + len);
+    const g = c.createGain();
+    g.gain.value = 0.45;
+    src.connect(g).connect(pan).connect(a.out);
+    src.start(t0);
+    a.track([src, g, pan], t0 + len);
   }
 
   respawnEmber(i, anyHeight = false) {
@@ -248,6 +315,19 @@ export class Atmosphere {
     const a = this.audio;
     if (!a?.running || !this.root.visible) return;
     const c = a.ctx, t0 = c.currentTime + 0.8 + Math.random() * 0.8, len = 3;   // sound comes after the light
+    if (this.boomBuffer) {              // the recording, a little slower or faster each time, low-passed by distance
+      const src = c.createBufferSource();
+      src.buffer = this.boomBuffer;
+      src.playbackRate.value = 0.75 + Math.random() * 0.35;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 500 + Math.random() * 700;
+      const g = c.createGain();
+      g.gain.value = 0.35 + Math.random() * 0.3;
+      src.connect(lp).connect(g).connect(a.out);
+      src.start(t0);
+      a.track([src, lp, g], t0 + this.boomBuffer.duration / src.playbackRate.value + 0.1);
+      return;
+    }
     const noise = c.createBufferSource();
     noise.buffer = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
     const d = noise.buffer.getChannelData(0);
@@ -266,12 +346,16 @@ export class Atmosphere {
   }
 
   // every frame; camPos = camera position (the dome stays around it), pos = player position
-  update(dt, camPos, pos) {
+  update(dt, camPos, pos, camQuat = null) {
     this.t += dt;
+    this.camQuat = camQuat;
     this.sky.position.copy(camPos);
     const u = this.sky.material.uniforms;
     u.uTime.value = this.t;
-    if (!this.root.visible) return;
+    if (!this.root.visible) {
+      this.fireGain?.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.1);
+      return;
+    }
     for (const f of this.fires) f.update(dt, this.t, this.wind);
     this.carLight.intensity = 5 + 2.5 * Math.sin(this.t * 13) * Math.sin(this.t * 7.3);
 
@@ -289,6 +373,21 @@ export class Atmosphere {
       if (a >= 1 || far) this.respawnEmber(i);
     }
     e.commit();
+
+    // the car fire's crackle: louder near it, panned to its side of the camera
+    if (this.fireGain) {
+      const d = this.carPos.distanceTo(pos);
+      const k = 1 / (1 + Math.max(0, d - 3) / 4);
+      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k : 0, this.audio.ctx.currentTime, 0.1);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camQuat ?? new THREE.Quaternion());
+      const to = this.carPos.clone().sub(camPos).setY(0).normalize();
+      this.firePan.pan.setTargetAtTime(THREE.MathUtils.clamp(to.dot(right), -1, 1) * 0.8, this.audio.ctx.currentTime, 0.1);
+    }
+    this.nextJet -= dt;
+    if (this.nextJet <= 0) {
+      this.jet();
+      this.nextJet = JET_EVERY[0] + Math.random() * (JET_EVERY[1] - JET_EVERY[0]);
+    }
 
     // far explosions now and then
     this.nextBoom -= dt;
