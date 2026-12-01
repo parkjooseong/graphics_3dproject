@@ -7,7 +7,8 @@
 // The machine knows nothing about three.js or the DOM. Other parts (HUD, alert
 // delivery, guide mode, quiz) listen to its events:
 //   alert(stage, attempt)        a stage starts (first time or after a failure)
-//   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert)
+//   timer(stage)                 the countdown starts (after the key broadcast, if holdOnAlert);
+//                                it also stops while the phone fills the screen (reading)
 //   clear(stage, record)         target reached and every action done
 //   fail(stage, info)            info = { kind: 'timeout' | 'wrong' | 'missing' | 'flash', place, title, line }
 //                                ('flash' = did not get down when the nuclear flash came: nuclear.js)
@@ -199,6 +200,7 @@ export class StageMachine {
     this.holdOnAlert = false;   // true: each stage's timer waits for releaseTimer()
     this.held = false;
     this.frozen = false;        // true: the countdown stops for a moment (nuclear.js: lying down until the blast passes)
+    this.reading = false;       // true: the 문자 fills the screen (phonecall.js), the countdown waits
     this.reset();
   }
 
@@ -231,6 +233,7 @@ export class StageMachine {
     this.state = 'running';
     this.timeLeft = this.timeLimit;
     this.frozen = false;
+    this.reading = false;
     this.held = this.holdOnAlert;   // alert delivery calls releaseTimer() after the key broadcast
     this.arrived = false;
     this.done = new Set();
@@ -259,7 +262,7 @@ export class StageMachine {
   update(dt, pos) {
     if (this.state !== 'idle' && this.state !== 'ending') this.elapsed += dt;
     if (this.state === 'running') {
-      if (!this.held && !this.frozen) this.timeLeft -= dt;
+      if (!this.held && !this.frozen && !this.reading) this.timeLeft -= dt;
       const now = this.placesAt(pos);
       for (const id of now) if (!this.inside.has(id)) this.enter(id);
       this.inside = now;
