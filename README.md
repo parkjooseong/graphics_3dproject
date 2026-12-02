@@ -37,7 +37,8 @@ uv run main.py
 
 ```bash
 # P3-Starter-Pack 폴더(이 README가 있는 곳)에서
-python -m http.server 8000
+python tools/serve.py          # 권장: 브라우저가 옛 .js 파일을 캐시로 계속 쓰지 않게 합니다
+python -m http.server 8000     # 이것도 되지만, git pull 뒤에는 Ctrl+Shift+R로 새로고침해야 새 코드가 돌 수 있습니다
 ```
 
 브라우저에서 http://localhost:8000/web/ 을 엽니다. VS Code Live Server를 써도 됩니다. 이때도 서버의 루트는 `P3-Starter-Pack` 폴더여야 합니다(`web/`은 `../assets`, `../scene.json`을 읽습니다).
