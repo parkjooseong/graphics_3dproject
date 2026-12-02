@@ -9,7 +9,7 @@
 // All places look the same, so the markers never give the answer away
 // (guide mode turns the target's ring gold and lists every action: guide.js).
 import * as THREE from 'three';
-import { ACTIONS } from './stages.js';
+import { ACTIONS, ACTION_AT } from './stages.js';
 
 function label(text) {
   const c = document.createElement('canvas');
@@ -89,6 +89,7 @@ export class StageHud {
     this.root = document.getElementById('stage');
     this.title = this.root.querySelector('.name');
     this.timer = this.root.querySelector('.timer');
+    this.kind = this.root.querySelector('.kind');
     this.list = document.getElementById('checklist');
     this.items = this.list.querySelector('ul');
     this.guide = false;          // guide mode (guide.js): show the checklist
@@ -102,6 +103,9 @@ export class StageHud {
       this.root.hidden = false;
       this.title.textContent = s.name;
       this.root.classList.toggle('siren', s.alert.siren);
+      const clear = s.id === 'all-clear';                  // 경보해제: green, no blinking
+      this.root.classList.toggle('clear', clear);
+      this.kind.textContent = clear ? '실제상황 · 민방위 경보 해제' : '실제상황 · 민방위 경보 발령';
       this.hideBanner();
       this.hideMsg();
       if (this.retry) {          // the stage starts again: what went wrong, and the answer
@@ -122,12 +126,15 @@ export class StageHud {
     machine.on('clear', (s, rec) => {
       this.drawList();
       this.hideMsg();
-      this.showBanner('ok', '통과!', `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary);
+      const last = this.m.index + 1 >= this.m.stages.length;
+      this.showBanner(last ? 'ok low' : 'ok', last ? '경보 해제! 만세!' : '통과!',
+        last ? `모두 무사히 살아남았습니다 · ${rec.time.toFixed(1)}초` : `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
+        this.m.waitKey ? (last ? '아무 키나 누르면 결과를 봅니다' : '아무 키나 누르면 다음 경보로 넘어갑니다') : '');
     });
     machine.on('fail', (s, info) => {
       this.hideMsg();
       this.root.hidden = false;           // the alert name and timer stay on top of the red screen
-      this.showBanner('bad', '실패하셨습니다', info.title, '2초 뒤 다시 시작합니다 · Space를 누르면 바로 다시 시작');
+      this.showBanner('bad', '실패하셨습니다', info.title, '', this.m.waitKey ? '아무 키나 누르면 경보가 처음부터 다시 시작됩니다' : '');
     });
     machine.on('restart', (s, info) => { this.retry = info; });
     machine.on('ending', () => this.showEnding());
@@ -140,11 +147,17 @@ export class StageHud {
   // guide mode: every action of the stage and the place to go, done ones checked, the next one gold
   drawList() {
     const running = ['running', 'cleared', 'failed'].includes(this.m.state);
-    this.list.hidden = !this.guide || !running;
+    this.list.hidden = !running;
     if (this.list.hidden) return;
     const s = this.m.stage;
-    const rows = s.actions.map((a) => [ACTIONS[a], this.m.done.has(a)]);
-    rows.push([`${toward(this.m.places[s.target].name)} 가기`, this.m.arrived]);
+    // in the order they are done: what to take along, going to the place, then what to do there.
+    // Without guide mode only the last word shows ("??? 챙기기") until it is done
+    const label = (text, ok) => (this.guide || ok ? text : `??? ${text.split(' ').pop()}`);
+    const act = (a) => [label(ACTIONS[a], this.m.done.has(a)), this.m.done.has(a)];
+    const there = (a) => (ACTION_AT[a] ?? s.target) === s.target;
+    const rows = [...s.actions.filter((a) => !there(a)).map(act),
+      [label(`${toward(this.m.places[s.target].name)} 가기`, this.m.arrived), this.m.arrived],
+      ...s.actions.filter(there).map(act)];
     const next = rows.findIndex(([, ok]) => !ok);
     this.items.replaceChildren(...rows.map(([text, ok], i) =>
       Object.assign(document.createElement('li'), { textContent: text, className: ok ? 'ok' : i === next ? 'next' : '' })));
@@ -158,12 +171,15 @@ export class StageHud {
   hideMsg() { this.msg.hidden = true; clearTimeout(this.msgTimer); }
 
   // the clear / fail screen in the middle (kind 'ok' with confetti, 'bad' over a red background)
-  showBanner(kind, big, sub, small) {
+  // hint = the blinking last line (what to press)
+  showBanner(kind, big, sub, small, hint = '') {
     const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
     const card = el('div', 'card', '');
-    card.append(el('div', 'big', big), el('div', 'sub', sub), el('div', 'small', small));
+    card.append(el('div', 'big', big), el('div', 'sub', sub));
+    if (small) card.append(el('div', 'small', small));
+    if (hint) card.append(el('div', 'hint', hint));
     const parts = [card];
-    if (kind === 'ok') {
+    if (kind.startsWith('ok')) {
       const colors = ['#ffd35c', '#4fc3ff', '#5ee08a', '#ff7a7a', '#c99bff', '#ffffff'];
       for (let i = 0; i < 70; i++) {
         const c = el('i', 'confetti', '');

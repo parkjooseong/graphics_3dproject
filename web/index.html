@@ -16,14 +16,31 @@
               background: rgba(20, 30, 40, 0.86); color: #fff; font-size: 13px; line-height: 1.45; pointer-events: none;
               box-shadow: inset 0 0 0 1.5px #ffd35c; word-break: keep-all; }
   #sign-tip b { display: block; color: #ffd35c; font-size: 14px; margin-bottom: 2px; }
-  /* stage banner: only the alert's name and the countdown (stageview.js) */
-  #stage { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); padding: 8px 26px 9px; border-radius: 12px;
-           background: rgba(20, 30, 40, 0.72); color: #fff; text-align: center; pointer-events: none; z-index: 9; }
-  #stage.siren { box-shadow: 0 0 0 3px #ff5252; }
-  #stage .row { display: flex; align-items: baseline; justify-content: center; gap: 18px; }
-  #stage .name { font-size: 32px; font-weight: 800; color: #ffd35c; letter-spacing: 1px; white-space: nowrap; }
-  #stage .timer { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #stage .timer.low { color: #ff6b6b; }
+  /* stage banner (stageview.js): looks like a real 민방위 경보 broadcast caption: red, hazard stripes,
+     a blinking 실제상황 tag, the alert name and the countdown; 경보해제 is green */
+  #stage { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 9; pointer-events: none;
+           min-width: 340px; color: #fff; text-align: center; border-radius: 6px; overflow: hidden;
+           background: linear-gradient(#c8141e, #860a12); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 0 2px #ffd35c;
+           animation: alert-glow 1.6s ease-in-out infinite; }
+  #stage::before, #stage::after { content: ''; display: block; height: 7px;
+           background: repeating-linear-gradient(-45deg, #ffd35c 0 10px, #1a1a1a 10px 20px); }
+  #stage .tag { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 5px 16px 0;
+                font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #ffe9a8; }
+  #stage .tag svg { width: 15px; height: 15px; }
+  #stage .tag .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: dot-blink 0.9s steps(2) infinite; }
+  #stage .row { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 2px 18px 6px; }
+  #stage .name { font-size: 34px; font-weight: 900; color: #fff; letter-spacing: 2px; white-space: nowrap;
+                 text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+  #stage .timer { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffd35c;
+                  background: rgba(0, 0, 0, 0.45); border-radius: 5px; padding: 1px 10px; font-family: Consolas, monospace; }
+  #stage .timer.low { color: #ff8080; animation: dot-blink 0.5s steps(2) infinite; }
+  #stage.siren .name { animation: name-flash 1s steps(2) infinite; }
+  #stage.clear { background: linear-gradient(#1f8a4c, #0f5a30); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4), 0 0 0 2px #b8f5c8; animation: none; }
+  #stage.clear::before, #stage.clear::after { background: repeating-linear-gradient(-45deg, #b8f5c8 0 10px, #0f5a30 10px 20px); }
+  #stage.clear .tag .dot { animation: none; }
+  @keyframes alert-glow { 50% { box-shadow: 0 4px 26px rgba(255, 40, 40, 0.85), 0 0 0 2px #ffd35c; } }
+  @keyframes dot-blink { 50% { opacity: 0.15; } }
+  @keyframes name-flash { 50% { color: #ffd35c; } }
   /* guide mode (guide.js): the toggle button and the small checklist under it */
   #guide-btn { position: fixed; left: 12px; top: 10px; z-index: 3; display: flex; align-items: center; gap: 6px;
                padding: 7px 14px; border: 0; border-radius: 18px; background: rgba(20, 30, 40, 0.72); color: #fff;
@@ -71,6 +88,10 @@
   #result-flash.ok .big { color: #ffe27a; }
   #result-flash .sub { margin-top: 6px; font-size: 21px; font-weight: 700; line-height: 1.45; }
   #result-flash .small { margin-top: 8px; font-size: 15px; opacity: 0.85; line-height: 1.45; }
+  #result-flash.low { align-items: flex-end; padding-bottom: 7vh; }   /* the last stage: the cheering crowd stays in view */
+  #result-flash.low .big { font-size: 44px; }
+  #result-flash .hint { margin-top: 14px; font-size: 15px; font-weight: 700; color: #ffe9a8; animation: hint-blink 1.2s ease-in-out infinite; }
+  @keyframes hint-blink { 50% { opacity: 0.35; } }
   #result-flash .confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px;
                             animation: confetti-fall linear forwards; }
   @keyframes confetti-fall { from { transform: translate(0, 0) rotate(0); opacity: 1; }
@@ -251,6 +272,7 @@
 </div>
 <div id="sign-tip" hidden></div>
 <div id="stage" hidden>
+  <div class="tag"><span class="dot"></span><svg viewBox="0 0 24 24" fill="#ffe9a8"><path d="M12 2 1 21h22L12 2zm1 15h-2v2h2v-2zm0-7h-2v5h2v-5z"/></svg><span class="kind">실제상황 · 민방위 경보 발령</span></div>
   <div class="row"><span class="name"></span><span class="timer"></span></div>
 </div>
 <div id="war-vignette"></div>

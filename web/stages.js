@@ -26,8 +26,9 @@ import { ELEVATOR, ROOMS } from './layout.js';
 
 export const REGION = '한빛시 지역';  // the (made-up) town named in the 문자 and 방송
 export const TIME_LIMIT = 60;       // seconds per stage
-export const CLEAR_PAUSE = 3;       // seconds of the success screen before the next alert
-export const FAIL_PAUSE = 2;        // seconds of the red failure screen (everything stops) before the restart
+export const CLEAR_PAUSE = 3;       // test mode (no waitKey): seconds of the success screen before the next alert
+export const FAIL_PAUSE = 2;        // test mode: seconds of the red failure screen (everything stops) before the restart
+export const MIN_SHOW = 0.6;        // waitKey: the clear / fail screen stays at least this long (no skipping it by accident)
 
 // Things to do on the way or after arriving (actions.js has the objects). The HUD shows the
 // ones already done and how many are left.
@@ -40,6 +41,12 @@ export const ACTIONS = {
   'close-windows':   '문과 창문 닫기',
   'ventilation-off': '환기장치 끄기',
   'seal-vents':      '환기구 막기',
+};
+// the room each action's object is in (actions.js): the checklist puts the ones in the stage's
+// target after "go there" and the ones to take along before it
+export const ACTION_AT = {
+  'radio': 'home', 'gas-valve': 'home', 'gear-check': 'home', 'survival-bag': 'home',
+  'gas-mask': 'underground', 'seal-vents': 'underground', 'close-windows': 'upstairs', 'ventilation-off': 'upstairs',
 };
 
 // Places the stages ask for. The three shelters are rooms behind an entrance (layout.js):
@@ -202,6 +209,7 @@ export class StageMachine {
     this.pause = 0;             // seconds left on the clear / fail line
     this.inside = new Set();    // places the player is in now (to find "enter" moments)
     this.holdOnAlert = false;   // true: each stage's timer waits for releaseTimer()
+    this.waitKey = false;       // true: the clear / fail screen stays until proceed() (any key or click, main.js)
     this.held = false;
     this.frozen = false;        // true: the countdown stops for a moment (nuclear.js: lying down until the blast passes)
     this.reading = false;       // true: the 문자 fills the screen (phonecall.js), the countdown waits
@@ -282,7 +290,7 @@ export class StageMachine {
       }
     } else if (this.state === 'cleared' || this.state === 'failed') {
       this.pause -= dt;
-      if (this.pause <= 0) this.next(pos);
+      if (this.pause <= 0 && !this.waitKey) this.next(pos);
     }
   }
 
@@ -305,6 +313,7 @@ export class StageMachine {
     rec.time = this.timeLimit - this.timeLeft;
     this.state = 'cleared';
     this.pause = CLEAR_PAUSE;
+    this.shownAt = performance.now();
     this.emit('clear', s, rec);
   }
 
@@ -313,6 +322,7 @@ export class StageMachine {
     this.state = 'failed';
     this.failInfo = info;
     this.pause = FAIL_PAUSE;
+    this.shownAt = performance.now();
     this.emit('fail', this.stage, info);
   }
 
@@ -324,9 +334,13 @@ export class StageMachine {
     if (this.state === 'cleared' || this.state === 'failed') this.pause = 0;
   }
 
-  // the failed stage starts again right now (Space, or main.js's real-time timer); nothing if it already has
-  retryNow(pos) {
-    if (this.state === 'failed') this.next(pos);
+  // waitKey: the player pressed a key on the clear / fail screen: the next alert, or the same one again
+  // (once it has been up MIN_SHOW seconds of real time). Returns true if it went on
+  proceed(pos) {
+    if (this.state !== 'cleared' && this.state !== 'failed') return false;
+    if (performance.now() - this.shownAt < MIN_SHOW * 1000) return false;
+    this.next(pos);
+    return true;
   }
 
   next(pos) {

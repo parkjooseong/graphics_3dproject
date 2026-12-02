@@ -192,12 +192,15 @@ export class Interactions {
   }
 
   // ---------------------------------------------------------- 지하 대피소 (화생방경보)
-  // a red 방독면 cabinet next to the blast door, three masks hanging in front
+  // a red 방독면 cabinet standing right in front of the foot of the stairs, facing them, three masks
+  // hanging in front: the first thing seen on coming down (the camera then looks into the room)
   buildShelter() {
     const u = ROOMS.underground;
-    const x = u.center[0] - 1.0, z = u.center[1] - u.size[1] / 2 + 0.36;
+    const [ax, az] = u.inside.arrive;
+    const [x, z] = [ax + 3.7, az + 2.2];            // ahead and to the left of the camera, not behind the player
     const cab = new THREE.Group();
     cab.position.set(x, 0, z);
+    cab.rotation.y = Math.atan2(ax - x, az - z);    // front (+z) turned to the foot of the stairs
     const box = mesh(new THREE.BoxGeometry(1.0, 1.6, 0.36), red, [0, 0.8, 0]);
     const inner = mesh(new THREE.BoxGeometry(0.9, 1.0, 0.02), dark, [0, 0.95, 0.18]);
     const sign = plate('방독면', 0.8, 0.22, { bg: '#ffffff', fg: '#c62f2f', px: 150 });
