@@ -44,6 +44,30 @@ export class Minimap {
     this.wedge.layers.set(ICON_LAYER);
     this.wedge.frustumCulled = false;
     for (const m of [...Object.values(this.icons), this.wedge]) scene.add(m);
+    this.landmarks = [];
+  }
+
+  // a labelled round icon for a place (landmarks.js); when the place is off the map it stays at the
+  // map's edge in its direction
+  addLandmark([x, z], text, color) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+    g.fillStyle = color; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `900 ${text.length > 2 ? 34 : 44}px system-ui, "Malgun Gothic", sans-serif`;
+    g.fillText(text, 64, 67);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const s = RANGE * 0.2;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 17;
+    m.layers.set(ICON_LAYER);
+    m.frustumCulled = false;
+    this.scene.add(m);
+    this.landmarks.push({ m, x, z });
   }
 
   rect() {   // window CSS pixels, origin top-left
@@ -62,6 +86,12 @@ export class Minimap {
     const I = this.icons;
     this.place(I.playerBack, player.pos, player.obj.rotation.y);
     this.place(I.player, player.pos, player.obj.rotation.y);
+    const edge = RANGE * 0.86;
+    for (const l of this.landmarks) {          // clamp to the map's square, keeping the direction
+      const dx = l.x - this.center.x, dz = l.z - this.center.z, k = Math.min(1, edge / Math.max(Math.abs(dx), Math.abs(dz), 1e-6));
+      l.m.position.set(this.center.x + dx * k, Y - 1, this.center.z + dz * k);
+      l.m.material.opacity = k < 1 ? 0.75 : 1;
+    }
     I.target.visible = walkTarget !== null;
     if (walkTarget) this.place(I.target, walkTarget);
     // what the main camera sees: a wedge of the horizontal field of view

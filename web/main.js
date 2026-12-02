@@ -22,6 +22,7 @@ import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
 import { Peace, Crowd } from './celebrate.js';
+import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
 import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
@@ -107,6 +108,7 @@ async function place(desc) {
   return { obj, clips: gltf.animations };
 }
 
+data.props.push(...PLAZA_PROPS);             // benches, lights and flower beds around the square (landmarks.js)
 const props = await Promise.all(data.props.map(place));
 const signPosts = buildTownSigns(scene);    // 민방위 대피소 signs by the subway entrance (signs.js)
 // world-space AABBs (rest pose): picking, and ground-plane colliders (see physics.js)
@@ -255,6 +257,13 @@ guide.onChange((on) => {
 if (params.get('guide')) guide.toggle(true);
 if (params.get('guide')) window.guideForTest = guide;
 // signs: the one under the mouse is outlined, a hidden shelter sign shows through buildings (signs.js)
+// the square, the shelter entrance and the tall shop building, easy to find (landmarks.js)
+const landmarks = new Landmarks(scene, props, stages);
+colliders.push(...landmarks.signs);
+if (landmarks.tower) props.push({ obj: landmarks.root.getObjectByName('tower'), box: landmarks.tower.box });   // hides signs behind it
+minimap.addLandmark([PLAZA_CENTER[0], -5], '광장', '#1d5fa8');
+minimap.addLandmark([-30, 0], '대피소', '#0f8a3c');
+minimap.addLandmark([36, 0], '고층', '#5b4fc4');
 const signs = new Signs(scene, props, camera);
 new BvhView(scene, camera, signs, colliders);         // V: the BVH boxes by level, K: BVH off / on (bvhview.js)
 if (params.get('bvhbench')) bvhBench(signs, colliders, camera);
@@ -608,6 +617,7 @@ function step(dt) {
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
   atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
   peace.update(dt);
+  landmarks.update(dt);
   crowd.update(dt);
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
