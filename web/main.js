@@ -227,6 +227,8 @@ function teleport([x, z], note = '') {
   if (note !== null) doors.flash(note);       // a (re)started stage fades in from black
 }
 stages.on('restart', (s) => teleport(s.spawn));     // a failed stage starts again from its alert
+// 화생방경보 starts at the foot of the shelter stairs: look into the room, at the 방독면 cabinet (actions.js)
+stages.on('alert', (s) => { if (s.id === 'cbr' && !params.get('cam')) cam.yaw = Math.PI; });
 // leaving the house without the 생존가방 (or the shelter without the 방독면): the door stays shut, go back for it
 stages.on('blocked', (s, c) => { doors.showNote(`${c.title} ${c.why} 돌아가서 챙기세요.`); alerts.audio.jingle('bad', 0.08); });
 // a cleared stage: the character waves while the 통과! screen shows (stageview.js); a failed one: a low tune
