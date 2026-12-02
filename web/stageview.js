@@ -151,16 +151,25 @@ export class StageHud {
     if (this.list.hidden) return;
     const s = this.m.stage;
     // in the order they are done: what to take along, going to the place, then what to do there.
-    // Without guide mode only the last word shows ("??? 챙기기") until it is done
-    const label = (text, ok) => (this.guide || ok ? text : `??? ${text.split(' ').pop()}`);
+    // Without guide mode only the last word shows until it is done; the rest is a blank to fill in
+    // (an underline about as long as the hidden words: "______ 챙기기")
+    const label = (text, ok) => (this.guide || ok ? text : { blank: text.slice(0, text.lastIndexOf(' ')).length, rest: text.split(' ').pop() });
     const act = (a) => [label(ACTIONS[a], this.m.done.has(a)), this.m.done.has(a)];
     const there = (a) => (ACTION_AT[a] ?? s.target) === s.target;
     const rows = [...s.actions.filter((a) => !there(a)).map(act),
       [label(`${toward(this.m.places[s.target].name)} 가기`, this.m.arrived), this.m.arrived],
       ...s.actions.filter(there).map(act)];
     const next = rows.findIndex(([, ok]) => !ok);
-    this.items.replaceChildren(...rows.map(([text, ok], i) =>
-      Object.assign(document.createElement('li'), { textContent: text, className: ok ? 'ok' : i === next ? 'next' : '' })));
+    this.items.replaceChildren(...rows.map(([text, ok], i) => {
+      const li = Object.assign(document.createElement('li'), { className: ok ? 'ok' : i === next ? 'next' : '' });
+      if (typeof text === 'string') li.textContent = text;
+      else {
+        const b = Object.assign(document.createElement('span'), { className: 'blank' });
+        b.style.width = `${Math.max(2.5, Math.min(7, text.blank * 0.75))}em`;
+        li.append(b, ` ${text.rest}`);
+      }
+      return li;
+    }));
   }
   showMsg(kind, title, text) {
     this.msg.className = kind;
