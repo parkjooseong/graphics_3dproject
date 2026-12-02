@@ -334,7 +334,7 @@ const gasFog = (on) => {
   if (on) sky.lerp(GAS_TINT, 0.45);
   if (!lighting.current) { scene.fog.density = lighting.outdoor.fog; scene.fog.color.copy(sky); }
 };
-stages.on('alert', (s) => { atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
+stages.on('alert', (s) => { atmosphere.setStage(s.id); atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
 stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); gasFog(false); } });
 // 경보해제: the town gets its colours back, residents gather at the plaza, and when the player gets
 // there everyone cheers with both arms up (celebrate.js; Kenney Mini Characters, CC0)

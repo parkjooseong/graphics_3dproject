@@ -26,7 +26,7 @@ const CAR_FIRE = [-26, -32];                         // the sedan on the road so
 const GRASS_FIRES = [[-13.5, 8.5, 0.6], [15.8, -2.2, 0.55], [-9.8, 12.2, 0.45], [12.5, 12.0, 0.5], [-43.5, -31.0, 0.65],
                      [24.5, -31.2, 0.55], [45.8, 31.2, 0.65], [-25.0, 31.5, 0.55], [3.0, 31.0, 0.45]];
 const BOOM_EVERY = [7, 16];                          // s between far explosions (random in this range)
-const JET_EVERY = [35, 70];                          // s between jets passing over
+const JET_EVERY = [16, 30];                          // s between jets passing over
 const TEX = '../assets/textures/particles/';
 
 // ------------------------------------------------------------ sky dome
@@ -334,6 +334,9 @@ export class Atmosphere {
     }
     this.carPos = new THREE.Vector3(carPos[0], 1, carPos[1]);
     this.nextJet = 20;
+    this.mode = { fire: false, booms: false, guns: false, jets: false };   // setStage
+    this.fireK = 0;
+    this.burn = 0;
   }
 
   // a fire in town at (x, y, z): a burning house, a ruin, a patch of grass. scorch = size of a
@@ -404,12 +407,18 @@ export class Atmosphere {
   }
 
   setIndoor(on) { this.root.visible = !on; }
+  // what is going on in this stage (main.js on every alert). 경계경보 = an attack may come, nothing
+  // has happened yet: no fires, no explosions or gunfire, no jets. Jets fly only in the 공습경보
+  setStage(id) {
+    const calm = id === 'alert';
+    this.mode = { fire: !calm, booms: !calm, guns: !calm, jets: id === 'air-raid' };
+    if (calm) this.fireK = 0;                         // a new game starts without fires at once
+    if (this.mode.jets) this.nextJet = 5;             // the first jet comes soon after the siren
+  }
   // 경보해제 (celebrate.js): 0 = war .. 1 = peace: the fires and smoke go out, no more explosions or jets
   setPeace(k) {
     this.peace = k;
     this.sky.material.uniforms.uPeace.value = k;
-    for (const f of this.fires) { f.fade = 1 - k; f.group.visible = k < 0.999; }
-    this.embers.points.visible = k < 0.999;
     if (k > 0) this.setGas(false, true);
   }
   // 화생방경보: gas over the streets (fades in / out over a few seconds); now = no fade
@@ -464,10 +473,19 @@ export class Atmosphere {
       this.fireGain?.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.1);
       return;
     }
-    for (const f of this.fires) f.update(dt, this.t, this.wind);
-    this.gas.update(dt, this.wind, pos);
     const war = 1 - (this.peace ?? 0);
-    this.lights.forEach((l, i) => { l.intensity = war * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
+    // the fires burn up / go out over a few seconds when the stage changes (setStage, setPeace)
+    this.fireK += Math.sign(+this.mode.fire - this.fireK) * Math.min(Math.abs(+this.mode.fire - this.fireK), dt / 3);
+    const burn = war * this.fireK;
+    this.burn = burn;
+    for (const f of this.fires) {
+      f.fade = burn;
+      f.group.visible = burn > 0.001;
+      if (f.group.visible) f.update(dt, this.t, this.wind);
+    }
+    this.embers.points.visible = burn > 0.001;
+    this.gas.update(dt, this.wind, pos);
+    this.lights.forEach((l, i) => { l.intensity = burn * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
 
     // embers drift up and with the wind around the player
     this.center.copy(pos);
@@ -478,7 +496,7 @@ export class Atmosphere {
       e.pos[i * 3 + 1] += 0.6 * dt;
       e.pos[i * 3 + 2] += (this.wind[1] * 2 + Math.cos(this.t * 1.7 + i) * 0.3) * dt;
       const a = e.age[i] / e.life[i];
-      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i)) * war;
+      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i)) * burn;
       const far = Math.abs(e.pos[i * 3] - pos.x) > 16 || Math.abs(e.pos[i * 3 + 2] - pos.z) > 16;
       if (a >= 1 || far) this.respawnEmber(i);
     }
@@ -489,21 +507,21 @@ export class Atmosphere {
       let d = Infinity;                                  // the nearest fire is the one heard
       for (const n of this.near) { const dn = n.distanceTo(pos); if (dn < d) { d = dn; this.carPos.copy(n); } }
       const k = 1 / (1 + Math.max(0, d - 3) / 4);
-      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k * war : 0, this.audio.ctx.currentTime, 0.1);
+      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k * burn : 0, this.audio.ctx.currentTime, 0.1);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camQuat ?? new THREE.Quaternion());
       const to = this.carPos.clone().sub(camPos).setY(0).normalize();
       this.firePan.pan.setTargetAtTime(THREE.MathUtils.clamp(to.dot(right), -1, 1) * 0.8, this.audio.ctx.currentTime, 0.1);
     }
     this.nextJet -= dt;
     if (this.nextJet <= 0) {
-      if (war >= 1) this.jet();
+      if (war >= 1 && this.mode.jets) this.jet();
       this.nextJet = JET_EVERY[0] + Math.random() * (JET_EVERY[1] - JET_EVERY[0]);
     }
 
     // far explosions now and then
     this.nextBoom -= dt;
     if (this.nextBoom <= 0) {
-      if (war >= 1) this.boom();
+      if (war >= 1 && this.mode.booms) this.boom();
       this.nextBoom = BOOM_EVERY[0] + Math.random() * (BOOM_EVERY[1] - BOOM_EVERY[0]);
     }
     this.flash = Math.max(0, this.flash - dt * 0.8);

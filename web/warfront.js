@@ -132,7 +132,7 @@ class AntiAir {
     this.big[i] = big;
   }
   update(dt, war) {
-    if (war >= 1) this.fire(dt);
+    if (war >= 1 && this.guns) this.fire(dt);
     const t = this.tr;
     for (let i = 0; i < t.n; i++) {
       if (t.life[i] <= 0) { t.alpha[i] = 0; continue; }
@@ -290,13 +290,14 @@ export class WarFront {
     const war = 1 - (atm.peace ?? 0);
     const out = atm.root.visible;
     this.aa.on = out;
+    this.aa.guns = atm.mode.guns;
     if (out) {
       this.lights.update(this.t, war);
       this.aa.update(dt, war);
-      this.ash.update(dt, atm.center, atm.wind, war);
+      this.ash.update(dt, atm.center, atm.wind, atm.burn);
       this.nextClose -= dt;
       if (this.nextClose <= 0) {
-        if (war >= 1) this.closeBlast();
+        if (war >= 1 && atm.mode.booms) this.closeBlast();
         this.nextClose = 30 + Math.random() * 30;
       }
     }
