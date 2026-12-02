@@ -117,7 +117,7 @@ const pointFrag = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
-class Particles {
+export class Particles {
   // n particles; blending: THREE.NormalBlending (smoke) or AdditiveBlending (fire, embers)
   // map: a 2 x 2 atlas (atlas = true; each particle's tile 0..3) or one picture
   constructor(n, map, blending, atlas = false) {
@@ -211,44 +211,54 @@ class Fire {
 }
 
 // ------------------------------------------------------------ chemical gas on the streets (화생방경보)
-// big flat smoke puffs lying low over the whole town, a sickly yellow-green grey, drifting with the
-// wind and slowly turning; they fade in and out with setGas
+// big smoke puffs lying low over the whole town, a sickly yellow-green grey, drifting with the
+// wind and slowly turning, in two layers: a thick one on the ground and a thinner one up to
+// rooftop height. A third group of puffs stays around the player, so the street the player walks
+// in is always full of gas (not only the far streets). They fade in and out with setGas
 const GAS_AREA = [-62, -40, 62, 40];                 // x0, z0, x1, z1: the town
+const GAS_NEAR = 13;                                 // m around the player for the near puffs
 class GroundGas {
-  constructor(map, n = 320) {
-    this.p = new Particles(n, map, THREE.NormalBlending, true);
+  constructor(map, n = 560, nNear = 90) {
+    this.n = n;
+    this.p = new Particles(n + nNear, map, THREE.NormalBlending, true);
     this.level = 0;                                  // 0 = none .. 1 = full
     this.want = 0;
     const [x0, z0, x1, z1] = GAS_AREA;
-    this.home = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      this.home[i * 2] = x0 + Math.random() * (x1 - x0);
-      this.home[i * 2 + 1] = z0 + Math.random() * (z1 - z0);
-      this.p.pos[i * 3 + 1] = 0.25 + Math.random() * 1.1;
-      this.p.size[i] = 6 + Math.random() * 7;
-      const g = 0.6 + Math.random() * 0.15;
-      this.p.color.set([g * 0.95, g, g * 0.45], i * 3);
+    this.home = new Float32Array((n + nNear) * 2);
+    this.peak = new Float32Array(n + nNear);         // how dense each puff is at most
+    for (let i = 0; i < n + nNear; i++) {
+      const high = i < n && i % 3 === 2;              // every third town puff floats higher
+      this.home[i * 2] = i < n ? x0 + Math.random() * (x1 - x0) : (Math.random() - 0.5) * 2 * GAS_NEAR;
+      this.home[i * 2 + 1] = i < n ? z0 + Math.random() * (z1 - z0) : (Math.random() - 0.5) * 2 * GAS_NEAR;
+      this.p.pos[i * 3 + 1] = high ? 2.2 + Math.random() * 3.5 : 0.2 + Math.random() * 1.6;
+      this.p.size[i] = i < n ? (high ? 9 + Math.random() * 9 : 7 + Math.random() * 8) : 4 + Math.random() * 4;
+      this.peak[i] = i < n ? (high ? 0.55 : 0.9) : 0.6;
+      const g = 0.5 + Math.random() * 0.14;           // darker and more yellow-green than before
+      this.p.color.set([g * 0.92, g, g * 0.38], i * 3);
       this.p.age[i] = Math.random() * 100;
     }
     this.p.points.visible = false;
   }
-  update(dt, wind) {
+  update(dt, wind, center) {
     this.level += Math.sign(this.want - this.level) * Math.min(Math.abs(this.want - this.level), dt / 2.5);
     this.p.points.visible = this.level > 0.001;
     if (!this.p.points.visible) return;
-    const [x0, z0, x1, z1] = GAS_AREA, w = x1 - x0, d = z1 - z0;
+    const [x0, z0, x1, z1] = GAS_AREA, w = x1 - x0, d = z1 - z0, W = 2 * GAS_NEAR;
+    const wrap = (v, lo, len) => lo + ((((v - lo) % len) + len) % len);
     for (let i = 0; i < this.p.n; i++) {
       this.p.age[i] += dt;
-      const t = this.p.age[i];
-      // drift with the wind, wrapping around the town
-      const x = x0 + ((((this.home[i * 2] - x0) + t * wind[0] * 1.5) % w) + w) % w;
-      const z = z0 + ((((this.home[i * 2 + 1] - z0) + t * wind[1] * 1.5) % d) + d) % d;
+      const t = this.p.age[i], town = i < this.n;
+      // drift with the wind, wrapping around the town (near puffs: around the player)
+      const lx = town ? x0 : center.x - GAS_NEAR, lz = town ? z0 : center.z - GAS_NEAR;
+      const x = wrap((town ? this.home[i * 2] : center.x + this.home[i * 2]) + t * wind[0] * 1.5, lx, town ? w : W);
+      const z = wrap((town ? this.home[i * 2 + 1] : center.z + this.home[i * 2 + 1]) + t * wind[1] * 1.5, lz, town ? d : W);
       this.p.pos[i * 3] = x + Math.sin(t * 0.3 + i) * 1.2;
       this.p.pos[i * 3 + 2] = z + Math.cos(t * 0.27 + i * 1.7) * 1.2;
       this.p.rot[i] += this.p.spin[i] * dt * 0.3;
       // thinner near the wrap-around edges so puffs do not pop in
-      const edge = Math.min(x - x0, x1 - x, z - z0, z1 - z) / 6;
-      this.p.alpha[i] = this.level * 0.62 * Math.min(1, edge) * (0.75 + 0.25 * Math.sin(t * 0.5 + i));
+      const edge = town ? Math.min(x - x0, x1 - x, z - z0, z1 - z) / 6
+        : Math.min(x - lx, lx + W - x, z - lz, lz + W - z) / 4;
+      this.p.alpha[i] = this.level * this.peak[i] * Math.min(1, edge) * (0.8 + 0.2 * Math.sin(t * 0.5 + i));
     }
     this.p.commit();
   }
@@ -455,7 +465,7 @@ export class Atmosphere {
       return;
     }
     for (const f of this.fires) f.update(dt, this.t, this.wind);
-    this.gas.update(dt, this.wind);
+    this.gas.update(dt, this.wind, pos);
     const war = 1 - (this.peace ?? 0);
     this.lights.forEach((l, i) => { l.intensity = war * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
 
