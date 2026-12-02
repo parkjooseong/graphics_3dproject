@@ -9,7 +9,7 @@ import { Animator, Player, headingOf } from './actors.js';
 import { makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap } from './minimap.js';
 import { Sound } from './sound.js';
-import { StageMachine, FAIL_PAUSE } from './stages.js';
+import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
 import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
@@ -184,6 +184,7 @@ const minimap = new Minimap(scene);
 
 // ------------------------------------------------------------ alert stages (stages.js)
 const stages = new StageMachine();
+stages.waitKey = !params.get('t');      // real play: the 통과 / 실패 screen waits for a key (test runs go on by themselves)
 // the things each stage asks for (radio, gas valve, 방독면, 생존가방, windows, ventilation): actions.js
 const actions = new Interactions(scene, stages, interiors, player);
 props.push(...actions.pickables);
@@ -233,21 +234,16 @@ stages.on('alert', (s) => { if (s.id === 'cbr' && !params.get('cam')) cam.yaw = 
 stages.on('blocked', (s, c) => { doors.showNote(`${c.title} ${c.why} 돌아가서 챙기세요.`); alerts.audio.jingle('bad', 0.08); });
 // a cleared stage: the character waves while the 통과! screen shows (stageview.js); a failed one: a low tune
 stages.on('clear', () => { player.wave(); alerts.audio.jingle('ok'); });
-// the red 실패 screen: the stage starts again after FAIL_PAUSE seconds of real time (also when frames are slow
-// or the tab was in the background) or at once with Space / Enter
-let failTimer = 0;
-stages.on('fail', () => {
-  try { alerts.audio.jingle('bad'); } catch (err) { console.error(err); }
-  clearTimeout(failTimer);
-  failTimer = setTimeout(retryStage, FAIL_PAUSE * 1000);
-});
-stages.on('restart', () => clearTimeout(failTimer));
-function retryStage() {
-  if (stages.state !== 'failed') return;
-  try { stages.retryNow(player.pos); } catch (err) { console.error(err); }
-  updateCamera(1);                    // the camera jumps to the spawn
+stages.on('fail', () => { try { alerts.audio.jingle('bad'); } catch (err) { console.error(err); } });
+// the 통과 / 실패 screen stays until any key or a click: then the next alert, or the same one again
+function proceedStage() {
+  const wasFailed = stages.state === 'failed';
+  try { if (!stages.proceed(player.pos)) return; } catch (err) { console.error(err); }
+  if (wasFailed) updateCamera(1);     // restarted: the camera jumps to the spawn
   stageHud.update();
 }
+const onResultScreen = () => stages.waitKey && (stages.state === 'cleared' || stages.state === 'failed');
+addEventListener('pointerdown', () => { if (onResultScreen()) proceedStage(); });
 // guide mode (G or the button): a path to the next thing to do and the full list of actions (guide.js).
 // Off by default: normal play gives only the 문자, the broadcast and the number of actions left
 const guide = new Guide(scene, stages, actions, colliders, markers);
@@ -429,6 +425,11 @@ const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const down = (...codes) => codes.some((c) => keys.has(c));
 addEventListener('keydown', (e) => {
   if (ARROWS.has(e.code)) e.preventDefault();            // arrow keys move the player, not the page
+  if (onResultScreen() && !['F12', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(e.code)) {
+    e.preventDefault();                                  // the 통과 / 실패 screen: any key goes on (and does nothing else)
+    if (!e.repeat) proceedStage();
+    return;
+  }
   keys.add(e.code);
   if (e.code === 'KeyG' && !e.repeat) guide.toggle();
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
@@ -440,14 +441,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') {                    // close the big 문자, else use the object in reach
     e.preventDefault();
     if (e.repeat) return;
-    if (stages.state === 'failed') retryStage();      // the red 실패 screen: try again now
-    else phoneCall.isOpen ? phoneCall.close() : useNearest();
+    phoneCall.isOpen ? phoneCall.close() : useNearest();
   }
   if (e.code === 'KeyP' && !e.repeat) phoneCall.toggle();          // the 문자 again
   if (e.code === 'KeyI' && !e.repeat) alerts.togglePhoneStyle();   // Galaxy / iPhone look
   if (e.code === 'KeyC' && !e.repeat) doors.showNote(alerts.toggleCaptions() ? '방송 자막을 켰습니다.' : '방송 자막을 껐습니다.');
   if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
-  if (e.code === 'Enter') stages.state === 'failed' ? retryStage() : stages.skip();
+  if (e.code === 'Enter') stages.skip();
   if (e.code === 'KeyR' && !endingEl.hidden) playAgain();
   if (e.code === 'F12') {
     e.preventDefault();

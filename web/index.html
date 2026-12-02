@@ -71,6 +71,8 @@
   #result-flash.ok .big { color: #ffe27a; }
   #result-flash .sub { margin-top: 6px; font-size: 21px; font-weight: 700; line-height: 1.45; }
   #result-flash .small { margin-top: 8px; font-size: 15px; opacity: 0.85; line-height: 1.45; }
+  #result-flash .hint { margin-top: 14px; font-size: 15px; font-weight: 700; color: #ffe9a8; animation: hint-blink 1.2s ease-in-out infinite; }
+  @keyframes hint-blink { 50% { opacity: 0.35; } }
   #result-flash .confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px;
                             animation: confetti-fall linear forwards; }
   @keyframes confetti-fall { from { transform: translate(0, 0) rotate(0); opacity: 1; }

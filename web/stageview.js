@@ -122,12 +122,14 @@ export class StageHud {
     machine.on('clear', (s, rec) => {
       this.drawList();
       this.hideMsg();
-      this.showBanner('ok', '통과!', `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary);
+      const last = this.m.index + 1 >= this.m.stages.length;
+      this.showBanner('ok', '통과!', `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
+        this.m.waitKey ? (last ? '아무 키나 누르면 결과를 봅니다' : '아무 키나 누르면 다음 경보로 넘어갑니다') : '');
     });
     machine.on('fail', (s, info) => {
       this.hideMsg();
       this.root.hidden = false;           // the alert name and timer stay on top of the red screen
-      this.showBanner('bad', '실패하셨습니다', info.title, '2초 뒤 다시 시작합니다 · Space를 누르면 바로 다시 시작');
+      this.showBanner('bad', '실패하셨습니다', info.title, '', this.m.waitKey ? '아무 키나 누르면 경보가 처음부터 다시 시작됩니다' : '');
     });
     machine.on('restart', (s, info) => { this.retry = info; });
     machine.on('ending', () => this.showEnding());
@@ -158,10 +160,13 @@ export class StageHud {
   hideMsg() { this.msg.hidden = true; clearTimeout(this.msgTimer); }
 
   // the clear / fail screen in the middle (kind 'ok' with confetti, 'bad' over a red background)
-  showBanner(kind, big, sub, small) {
+  // hint = the blinking last line (what to press)
+  showBanner(kind, big, sub, small, hint = '') {
     const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
     const card = el('div', 'card', '');
-    card.append(el('div', 'big', big), el('div', 'sub', sub), el('div', 'small', small));
+    card.append(el('div', 'big', big), el('div', 'sub', sub));
+    if (small) card.append(el('div', 'small', small));
+    if (hint) card.append(el('div', 'hint', hint));
     const parts = [card];
     if (kind === 'ok') {
       const colors = ['#ffd35c', '#4fc3ff', '#5ee08a', '#ff7a7a', '#c99bff', '#ffffff'];
