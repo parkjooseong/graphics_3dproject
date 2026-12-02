@@ -23,6 +23,7 @@ import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
 import { Peace, Crowd } from './celebrate.js';
 import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
+import { WarFront, MILITARY, tintMilitary, buildSandbags } from './warfront.js';
 import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
@@ -109,7 +110,9 @@ async function place(desc) {
 }
 
 data.props.push(...PLAZA_PROPS);             // benches, lights and flower beds around the square (landmarks.js)
+data.props.push(...MILITARY);                // olive army trucks on the roads (warfront.js)
 const props = await Promise.all(data.props.map(place));
+tintMilitary(props.slice(-MILITARY.length).map((p) => p.obj));
 const signPosts = buildTownSigns(scene);    // 민방위 대피소 signs by the subway entrance (signs.js)
 // world-space AABBs (rest pose): picking, and ground-plane colliders (see physics.js)
 for (const p of props) { p.obj.updateMatrixWorld(true); p.box = new THREE.Box3().setFromObject(p.obj); }
@@ -120,7 +123,7 @@ const colliders = props.map((p) => makeCollider(p.obj.name, p.box, p.obj.positio
 const interiors = await buildInteriors(scene, loader);
 for (const p of props) if (p.obj.name === 'subway_entrance_small') cutStairwell(p.obj);   // see into the stairwell
 props.push(...interiors.props);
-colliders.push(...interiors.colliders, ...signPosts);
+colliders.push(...interiors.colliders, ...signPosts, ...buildSandbags(scene));   // sandbag walls (warfront.js)
 const lighting = new Lighting(scene, sun, { bg: sky, fog: scene.fog.density, sun: sun.intensity, env: scene.environmentIntensity });
 
 const p = await place(data.player);
@@ -277,6 +280,8 @@ const nuclear = new NuclearFlash(scene, renderer, stages, player, { sky, lightin
 const burnt = props.find((q) => q.obj.name === 'sedan' && Math.hypot(q.obj.position.x + 26, q.obj.position.z + 32) < 1);
 const atmosphere = new Atmosphere(scene, { sky, sunDir, audio: alerts.audio,
   carPos: burnt ? [burnt.obj.position.x, burnt.obj.position.z] : undefined });
+// searchlights, anti-aircraft tracers and flak, falling ash, camera shake from the blasts (warfront.js)
+const front = new WarFront(atmosphere);
 if (burnt) char(burnt.obj, 1);                     // the burning car is charred
 // what the fire has reached in town: 2 houses burning from the roof, the 3 ruins still smouldering,
 // burnt trees (some still smoking); the small grass fires are atmosphere.js. None of them is a
@@ -618,6 +623,8 @@ function step(dt) {
   }
   updateCamera(dt);
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
+  front.update(dt);
+  if (front.shake.lengthSq()) { camera.position.add(front.shake); camera.updateMatrixWorld(); }   // blasts nearby
   atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
   peace.update(dt);
   landmarks.update(dt);
