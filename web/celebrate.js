@@ -6,7 +6,7 @@
 //           atmosphere.js (fires, smoke, embers, far explosions, jets) fade out. Burnt houses get
 //           their colour back (main.js passes them as `restore`).
 //   Crowd   Kenney Mini Characters (CC0, already used for the player) walk from around the park to a
-//           ring around the plaza, then stand facing its middle. cheer(): arms up, small hops.
+//           ring around the plaza, then stand facing its middle. cheer(): 만세 all together.
 import * as THREE from 'three';
 
 const PEACE_TIME = 6;                        // s from the 경보해제 alert to the clear day
@@ -16,16 +16,27 @@ const RESIDENTS = ['female-a', 'male-a', 'female-c', 'male-c', 'female-d', 'male
 const PLAZA = new THREE.Vector3(0, 0, -5);   // stages.js PLACES.plaza
 const WALK = 1.6;                            // m/s
 
-// both arms up in a V and pumping, a little hop (Kenney mini characters: bones arm-left / arm-right
-// / root; with no rotation the arms stick out sideways, a turn about z lifts them). Call after the
-// mixer update so it wins over the clip
-export function raiseArms(obj, t, phase = 0) {
+// 만세: everyone together (one shared clock, cheerClock, started by Crowd.cheer) swings both arms
+// from down at the sides straight up over the head with a hop, holds them up, and lowers them
+// again, once every MANSE seconds (Kenney mini characters: bones arm-left / arm-right / root; with
+// no rotation the arms stick out sideways, a turn about z lifts them). Call after the mixer update
+// so it wins over the clip
+export const cheerClock = { t: 0 };
+const MANSE = 1.6;                           // s per 만세
+const ARM_DOWN = -1.25, ARM_UP = 1.5;        // rad about z: along the body .. straight up
+const ease = (x) => x * x * (3 - 2 * x);
+export function raiseArms(obj) {
   const b = obj.userData.cheerBones ??= {
     l: obj.getObjectByName('arm-left'), r: obj.getObjectByName('arm-right'), root: obj.getObjectByName('root') };
-  const a = 1.2 + 0.28 * Math.sin(t * 8 + phase);
-  if (b.l) { b.l.rotation.set(0, 0, a); }
-  if (b.r) { b.r.rotation.set(0, 0, -a); }
-  if (b.root) b.root.position.y = Math.max(0, Math.sin(t * 8 + phase)) * 0.06;
+  const u = cheerClock.t % MANSE;
+  let k;                                     // 0 = arms down .. 1 = arms up
+  if (u < 0.28) k = ease(u / 0.28);          // up fast: "만세!"
+  else if (u < 0.95) k = 1;                  // hold
+  else k = 1 - ease(Math.min(1, (u - 0.95) / 0.45));   // down, then wait a moment
+  const a = ARM_DOWN + (ARM_UP - ARM_DOWN) * k + (k === 1 ? 0.06 * Math.sin(cheerClock.t * 20) : 0);
+  if (b.l) b.l.rotation.set(0, 0, a);
+  if (b.r) b.r.rotation.set(0, 0, -a);
+  if (b.root) b.root.position.y = u < 0.5 ? Math.sin((u / 0.5) * Math.PI) * 0.12 : 0;   // a hop with the arms
 }
 
 export class Peace {
@@ -103,6 +114,7 @@ export class Crowd {
   // everyone at once (the ones still walking jump to their place)
   cheer(toward) {
     this.cheering = true;
+    cheerClock.t = 0;                        // everyone (and the player) from the same 만세
     for (const p of this.people) {
       p.obj.position.copy(p.slot);
       const d = (toward ?? PLAZA).clone().sub(p.slot);
@@ -112,6 +124,7 @@ export class Crowd {
   }
   update(dt) {
     this.t += dt;
+    cheerClock.t += dt;
     for (const p of this.people) {
       if (!p.obj.visible) continue;
       if (!this.cheering) {
@@ -129,7 +142,7 @@ export class Crowd {
         }
       }
       p.anim.update(dt);
-      if (this.cheering) raiseArms(p.obj, this.t, p.phase);
+      if (this.cheering) raiseArms(p.obj);
     }
   }
 }

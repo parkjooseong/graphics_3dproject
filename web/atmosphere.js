@@ -26,7 +26,7 @@ const CAR_FIRE = [-26, -32];                         // the sedan on the road so
 const GRASS_FIRES = [[-13.5, 8.5, 0.6], [15.8, -2.2, 0.55], [-9.8, 12.2, 0.45], [12.5, 12.0, 0.5], [-43.5, -31.0, 0.65],
                      [24.5, -31.2, 0.55], [45.8, 31.2, 0.65], [-25.0, 31.5, 0.55], [3.0, 31.0, 0.45]];
 const BOOM_EVERY = [7, 16];                          // s between far explosions (random in this range)
-const JET_EVERY = [35, 70];                          // s between jets passing over
+const JET_EVERY = [16, 30];                          // s between jets passing over
 const TEX = '../assets/textures/particles/';
 
 // ------------------------------------------------------------ sky dome
@@ -211,53 +211,47 @@ class Fire {
 }
 
 // ------------------------------------------------------------ chemical gas on the streets (화생방경보)
-// big smoke puffs lying low over the whole town, a sickly yellow-green grey, drifting with the
-// wind and slowly turning, in two layers: a thick one on the ground and a thinner one up to
-// rooftop height. A third group of puffs stays around the player, so the street the player walks
-// in is always full of gas (not only the far streets). They fade in and out with setGas
+// big smoke puffs over the whole town, a sickly yellow-green grey, drifting with the wind and
+// slowly turning, in two layers: a thick one on the ground and a thinner one up to rooftop
+// height. They belong to the town (they do not follow the player) and fade in and out with setGas
 const GAS_AREA = [-62, -40, 62, 40];                 // x0, z0, x1, z1: the town
-const GAS_NEAR = 13;                                 // m around the player for the near puffs
 class GroundGas {
-  constructor(map, n = 560, nNear = 90) {
-    this.n = n;
-    this.p = new Particles(n + nNear, map, THREE.NormalBlending, true);
+  constructor(map, n = 900) {
+    this.p = new Particles(n, map, THREE.NormalBlending, true);
     this.level = 0;                                  // 0 = none .. 1 = full
     this.want = 0;
     const [x0, z0, x1, z1] = GAS_AREA;
-    this.home = new Float32Array((n + nNear) * 2);
-    this.peak = new Float32Array(n + nNear);         // how dense each puff is at most
-    for (let i = 0; i < n + nNear; i++) {
-      const high = i < n && i % 3 === 2;              // every third town puff floats higher
-      this.home[i * 2] = i < n ? x0 + Math.random() * (x1 - x0) : (Math.random() - 0.5) * 2 * GAS_NEAR;
-      this.home[i * 2 + 1] = i < n ? z0 + Math.random() * (z1 - z0) : (Math.random() - 0.5) * 2 * GAS_NEAR;
+    this.home = new Float32Array(n * 2);
+    this.peak = new Float32Array(n);                 // how dense each puff is at most
+    for (let i = 0; i < n; i++) {
+      const high = i % 3 === 2;                      // every third puff floats higher
+      this.home[i * 2] = x0 + Math.random() * (x1 - x0);
+      this.home[i * 2 + 1] = z0 + Math.random() * (z1 - z0);
       this.p.pos[i * 3 + 1] = high ? 2.2 + Math.random() * 3.5 : 0.2 + Math.random() * 1.6;
-      this.p.size[i] = i < n ? (high ? 9 + Math.random() * 9 : 7 + Math.random() * 8) : 4 + Math.random() * 4;
-      this.peak[i] = i < n ? (high ? 0.55 : 0.9) : 0.6;
-      const g = 0.5 + Math.random() * 0.14;           // darker and more yellow-green than before
+      this.p.size[i] = high ? 9 + Math.random() * 9 : 7 + Math.random() * 8;
+      this.peak[i] = high ? 0.6 : 0.92;
+      const g = 0.5 + Math.random() * 0.14;
       this.p.color.set([g * 0.92, g, g * 0.38], i * 3);
       this.p.age[i] = Math.random() * 100;
     }
     this.p.points.visible = false;
   }
-  update(dt, wind, center) {
+  update(dt, wind) {
     this.level += Math.sign(this.want - this.level) * Math.min(Math.abs(this.want - this.level), dt / 2.5);
     this.p.points.visible = this.level > 0.001;
     if (!this.p.points.visible) return;
-    const [x0, z0, x1, z1] = GAS_AREA, w = x1 - x0, d = z1 - z0, W = 2 * GAS_NEAR;
-    const wrap = (v, lo, len) => lo + ((((v - lo) % len) + len) % len);
+    const [x0, z0, x1, z1] = GAS_AREA, w = x1 - x0, d = z1 - z0;
     for (let i = 0; i < this.p.n; i++) {
       this.p.age[i] += dt;
-      const t = this.p.age[i], town = i < this.n;
-      // drift with the wind, wrapping around the town (near puffs: around the player)
-      const lx = town ? x0 : center.x - GAS_NEAR, lz = town ? z0 : center.z - GAS_NEAR;
-      const x = wrap((town ? this.home[i * 2] : center.x + this.home[i * 2]) + t * wind[0] * 1.5, lx, town ? w : W);
-      const z = wrap((town ? this.home[i * 2 + 1] : center.z + this.home[i * 2 + 1]) + t * wind[1] * 1.5, lz, town ? d : W);
+      const t = this.p.age[i];
+      // drift with the wind, wrapping around the town
+      const x = x0 + ((((this.home[i * 2] - x0) + t * wind[0] * 1.5) % w) + w) % w;
+      const z = z0 + ((((this.home[i * 2 + 1] - z0) + t * wind[1] * 1.5) % d) + d) % d;
       this.p.pos[i * 3] = x + Math.sin(t * 0.3 + i) * 1.2;
       this.p.pos[i * 3 + 2] = z + Math.cos(t * 0.27 + i * 1.7) * 1.2;
       this.p.rot[i] += this.p.spin[i] * dt * 0.3;
       // thinner near the wrap-around edges so puffs do not pop in
-      const edge = town ? Math.min(x - x0, x1 - x, z - z0, z1 - z) / 6
-        : Math.min(x - lx, lx + W - x, z - lz, lz + W - z) / 4;
+      const edge = Math.min(x - x0, x1 - x, z - z0, z1 - z) / 6;
       this.p.alpha[i] = this.level * this.peak[i] * Math.min(1, edge) * (0.8 + 0.2 * Math.sin(t * 0.5 + i));
     }
     this.p.commit();
@@ -334,6 +328,9 @@ export class Atmosphere {
     }
     this.carPos = new THREE.Vector3(carPos[0], 1, carPos[1]);
     this.nextJet = 20;
+    this.mode = { fire: false, booms: false, guns: false, jets: false };   // setStage
+    this.fireK = 0;
+    this.burn = 0;
   }
 
   // a fire in town at (x, y, z): a burning house, a ruin, a patch of grass. scorch = size of a
@@ -404,12 +401,18 @@ export class Atmosphere {
   }
 
   setIndoor(on) { this.root.visible = !on; }
+  // what is going on in this stage (main.js on every alert). 경계경보 = an attack may come, nothing
+  // has happened yet: no fires, no explosions or gunfire, no jets. Jets fly only in the 공습경보
+  setStage(id) {
+    const calm = id === 'alert';
+    this.mode = { fire: !calm, booms: !calm, guns: !calm, jets: id === 'air-raid' };
+    if (calm) this.fireK = 0;                         // a new game starts without fires at once
+    if (this.mode.jets) this.nextJet = 5;             // the first jet comes soon after the siren
+  }
   // 경보해제 (celebrate.js): 0 = war .. 1 = peace: the fires and smoke go out, no more explosions or jets
   setPeace(k) {
     this.peace = k;
     this.sky.material.uniforms.uPeace.value = k;
-    for (const f of this.fires) { f.fade = 1 - k; f.group.visible = k < 0.999; }
-    this.embers.points.visible = k < 0.999;
     if (k > 0) this.setGas(false, true);
   }
   // 화생방경보: gas over the streets (fades in / out over a few seconds); now = no fade
@@ -464,10 +467,19 @@ export class Atmosphere {
       this.fireGain?.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.1);
       return;
     }
-    for (const f of this.fires) f.update(dt, this.t, this.wind);
-    this.gas.update(dt, this.wind, pos);
     const war = 1 - (this.peace ?? 0);
-    this.lights.forEach((l, i) => { l.intensity = war * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
+    // the fires burn up / go out over a few seconds when the stage changes (setStage, setPeace)
+    this.fireK += Math.sign(+this.mode.fire - this.fireK) * Math.min(Math.abs(+this.mode.fire - this.fireK), dt / 3);
+    const burn = war * this.fireK;
+    this.burn = burn;
+    for (const f of this.fires) {
+      f.fade = burn;
+      f.group.visible = burn > 0.001;
+      if (f.group.visible) f.update(dt, this.t, this.wind);
+    }
+    this.embers.points.visible = burn > 0.001;
+    this.gas.update(dt, this.wind);
+    this.lights.forEach((l, i) => { l.intensity = burn * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
 
     // embers drift up and with the wind around the player
     this.center.copy(pos);
@@ -478,7 +490,7 @@ export class Atmosphere {
       e.pos[i * 3 + 1] += 0.6 * dt;
       e.pos[i * 3 + 2] += (this.wind[1] * 2 + Math.cos(this.t * 1.7 + i) * 0.3) * dt;
       const a = e.age[i] / e.life[i];
-      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i)) * war;
+      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i)) * burn;
       const far = Math.abs(e.pos[i * 3] - pos.x) > 16 || Math.abs(e.pos[i * 3 + 2] - pos.z) > 16;
       if (a >= 1 || far) this.respawnEmber(i);
     }
@@ -489,21 +501,21 @@ export class Atmosphere {
       let d = Infinity;                                  // the nearest fire is the one heard
       for (const n of this.near) { const dn = n.distanceTo(pos); if (dn < d) { d = dn; this.carPos.copy(n); } }
       const k = 1 / (1 + Math.max(0, d - 3) / 4);
-      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k * war : 0, this.audio.ctx.currentTime, 0.1);
+      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k * burn : 0, this.audio.ctx.currentTime, 0.1);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camQuat ?? new THREE.Quaternion());
       const to = this.carPos.clone().sub(camPos).setY(0).normalize();
       this.firePan.pan.setTargetAtTime(THREE.MathUtils.clamp(to.dot(right), -1, 1) * 0.8, this.audio.ctx.currentTime, 0.1);
     }
     this.nextJet -= dt;
     if (this.nextJet <= 0) {
-      if (war >= 1) this.jet();
+      if (war >= 1 && this.mode.jets) this.jet();
       this.nextJet = JET_EVERY[0] + Math.random() * (JET_EVERY[1] - JET_EVERY[0]);
     }
 
     // far explosions now and then
     this.nextBoom -= dt;
     if (this.nextBoom <= 0) {
-      if (war >= 1) this.boom();
+      if (war >= 1 && this.mode.booms) this.boom();
       this.nextBoom = BOOM_EVERY[0] + Math.random() * (BOOM_EVERY[1] - BOOM_EVERY[0]);
     }
     this.flash = Math.max(0, this.flash - dt * 0.8);

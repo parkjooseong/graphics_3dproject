@@ -21,7 +21,7 @@ import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
-import { Peace, Crowd } from './celebrate.js';
+import { Peace, Crowd, cheerClock } from './celebrate.js';
 import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
 import { WarFront, MILITARY, tintMilitary, buildSandbags } from './warfront.js';
 import { BvhView, bvhBench } from './bvhview.js';
@@ -264,9 +264,10 @@ if (params.get('guide')) window.guideForTest = guide;
 const landmarks = new Landmarks(scene, props, stages);
 colliders.push(...landmarks.signs);
 if (landmarks.tower) props.push({ obj: landmarks.root.getObjectByName('tower'), box: landmarks.tower.box });   // hides signs behind it
-minimap.addLandmark([PLAZA_CENTER[0], -5], '광장', '#1d5fa8');
-minimap.addLandmark([-30, 0], '대피소', '#0f8a3c');
-minimap.addLandmark([36, 0], '고층', '#5b4fc4');
+minimap.addLandmark([PLAZA_CENTER[0], -5], '🙌', '#1d5fa8');   // 광장 (주민 집결지)
+minimap.addLandmark([-30, 0], '🛡️', '#0f8a3c');                  // 민방위 대피소 (지하철역)
+minimap.addLandmark([36, 0], '🏢', '#5b4fc4');                   // 고층 건물
+minimap.addLandmark([12, -27], '🏠', '#c0662a');                  // 우리 집
 const signs = new Signs(scene, props, camera);
 new BvhView(scene, camera, signs, colliders);         // V: the BVH boxes by level, K: BVH off / on (bvhview.js)
 if (params.get('bvhbench')) bvhBench(signs, colliders, camera);
@@ -334,7 +335,7 @@ const gasFog = (on) => {
   if (on) sky.lerp(GAS_TINT, 0.45);
   if (!lighting.current) { scene.fog.density = lighting.outdoor.fog; scene.fog.color.copy(sky); }
 };
-stages.on('alert', (s) => { atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
+stages.on('alert', (s) => { atmosphere.setStage(s.id); atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
 stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); gasFog(false); } });
 // 경보해제: the town gets its colours back, residents gather at the plaza, and when the player gets
 // there everyone cheers with both arms up (celebrate.js; Kenney Mini Characters, CC0)
@@ -348,6 +349,14 @@ stages.on('alert', (s) => {
   if (last) crowd.start(); else crowd.hide();
   player.cheering = false;
 });
+let manseShown = -1;
+const manseTag = Object.assign(document.createElement('div'), { id: 'manse', textContent: '만세!' });
+document.body.append(manseTag);
+function popManse() {
+  manseTag.classList.remove('pop');
+  void manseTag.offsetWidth;                         // restart the CSS animation
+  manseTag.classList.add('pop');
+}
 stages.on('clear', (s) => {
   if (s.id !== 'all-clear') return;
   crowd.cheer(player.pos);
@@ -478,6 +487,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   keys.add(e.code);
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) minimap.toggle(); }   // the whole map
   if (e.code === 'KeyG' && !e.repeat) guide.toggle();
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'KeyO' && !e.repeat) signs.setEnabled(!signs.enabled);   // sign outlines off / on (fps comparison)
@@ -629,9 +639,12 @@ function step(dt) {
   peace.update(dt);
   landmarks.update(dt);
   crowd.update(dt);
+  // "만세!" pops up over the plaza each time everyone throws their arms up
+  const manseNow = crowd.cheering ? Math.floor(cheerClock.t / 1.6) : -1;
+  if (manseNow !== manseShown) { manseShown = manseNow; if (manseNow >= 0) popManse(); }
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
-  minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
+  minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw }, dt);
   stages.update(dt, player.pos);
   markers.update(dt);
   guide.update(dt, player.pos, doors.locked);

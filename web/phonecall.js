@@ -68,7 +68,7 @@ export class PhoneCall {
     alerts.phone.onOk = () => this.close();
 
     machine.on('alert', () => this.ring());
-    for (const ev of ['clear', 'fail']) machine.on(ev, () => { if (this.state === 'ring' || this.state === 'big') this.close(); });
+    for (const ev of ['clear', 'fail']) machine.on(ev, () => { if (this.state === 'ring' || this.state === 'big') this.close(true); });
     machine.on('ending', () => this.reset());
   }
 
@@ -130,9 +130,12 @@ export class PhoneCall {
     this.emit();
   }
 
-  // shrink into the button at the bottom left; the character puts the phone away
-  close() {
+  // shrink into the button at the bottom left; the character puts the phone away.
+  // While it still rings a key or click does nothing (the 문자 always opens and is seen once);
+  // force = the stage ended (clear / fail)
+  close(force = false) {
     if (!this.isOpen) return;
+    if (this.state === 'ring' && !force) return;
     const first = this.state === 'ring' || !this.read;
     this.state = 'small';
     this.read = true;
