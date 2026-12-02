@@ -7,6 +7,9 @@
 //   - "전체 보기" (button or Tab): the map grows a little in its corner and shows the whole town (FULL)
 import * as THREE from 'three';
 
+const ICON_DIR = '../assets/icons/twemoji/';
+const ICONS = { home: ICON_DIR + '1f3e0.svg', tower: ICON_DIR + '1f3e2.svg', shelter: ICON_DIR + '1f6e1.svg', plaza: ICON_DIR + '26f2.svg' };
+
 export const SIZE = 240;     // CSS pixels
 export const MARGIN = 16;    // CSS pixels from the window corner
 export const RANGE = 24;     // half width of the map square, m
@@ -67,37 +70,36 @@ export class Minimap {
   // a small picture of the place itself (a house, a tall building, the shelter, the square), drawn
   // on a canvas with a white edge so it stands out on the map. It sits where the place is: off the
   // map it is not shown (open the whole map to find it). kind = 'home' | 'tower' | 'shelter' | 'plaza'
-  addLandmark([x, z], kind, color) {
+  // a place on the map as a small picture (Twemoji, CC BY 4.0: assets/icons/twemoji) with a white
+  // edge and a soft shadow so it stands out on the grass and the roads
+  addLandmark([x, z], kind) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.lineJoin = 'round';
-    const shape = (draw) => {                        // white edge, then the colour fill
-      g.beginPath(); draw(); g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.stroke();
-      g.fillStyle = color; g.fill();
+    const img = new Image();
+    img.onload = () => {
+      const edge = document.createElement('canvas');      // the picture's outline, grown by a few pixels
+      edge.width = edge.height = 128;
+      const e = edge.getContext('2d');
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        e.drawImage(img, 14 + Math.cos(a) * 7, 14 + Math.sin(a) * 7, 100, 100);
+      }
+      e.globalCompositeOperation = 'source-in';
+      e.fillStyle = '#ffffff';
+      e.fillRect(0, 0, 128, 128);
+      g.shadowColor = 'rgba(0,0,0,0.45)';
+      g.shadowBlur = 8;
+      g.shadowOffsetY = 3;
+      g.drawImage(edge, 0, 0);
+      g.shadowColor = 'transparent';
+      g.drawImage(img, 14, 14, 100, 100);
+      tex.needsUpdate = true;
     };
-    const hole = (x0, y0, w, h, fill = '#ffffff') => { g.fillStyle = fill; g.fillRect(x0, y0, w, h); };
-    if (kind === 'home') {                           // a house: pitched roof, walls, door and a window
-      shape(() => { g.moveTo(64, 14); g.lineTo(116, 60); g.lineTo(102, 60); g.lineTo(102, 112); g.lineTo(26, 112);
-        g.lineTo(26, 60); g.lineTo(12, 60); g.closePath(); });
-      hole(54, 78, 20, 34); hole(34, 68, 14, 14); hole(80, 68, 14, 14);
-    } else if (kind === 'tower') {                   // a tall building with rows of windows
-      shape(() => { g.rect(38, 8, 52, 108); });
-      for (let r = 0; r < 6; r++) for (const cx of [46, 59, 72]) hole(cx, 16 + r * 15, 9, 9);
-      hole(56, 104, 16, 12);
-    } else if (kind === 'shelter') {                 // the shelter: a low building with steps going down
-      shape(() => { g.moveTo(12, 56); g.lineTo(64, 20); g.lineTo(116, 56); g.lineTo(116, 112); g.lineTo(12, 112); g.closePath(); });
-      g.fillStyle = '#ffffff';
-      for (let k = 0; k < 4; k++) g.fillRect(36 + k * 8, 66 + k * 11, 56 - k * 16, 8);   // stairs into the ground
-      g.beginPath(); g.moveTo(64, 30); g.lineTo(74, 44); g.lineTo(54, 44); g.closePath(); g.fill();
-    } else {                                         // the square: a round plaza with a flag in the middle
-      shape(() => { g.ellipse(64, 92, 50, 22, 0, 0, Math.PI * 2); });
-      g.fillStyle = '#ffffff'; g.fillRect(60, 18, 7, 74);
-      shape(() => { g.moveTo(67, 18); g.lineTo(108, 30); g.lineTo(67, 44); g.closePath(); });
-    }
+    img.src = ICONS[kind];
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const s = RANGE * 0.2;
+    const s = RANGE * 0.24;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, Y - 1, z);

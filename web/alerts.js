@@ -37,9 +37,19 @@ const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '')
 export class AlertAudio {
   constructor(context) {
     this.ctx = context;
-    this.out = this.ctx.createDynamicsCompressor();     // the siren and the phone tone may overlap
     this.master = this.ctx.createGain();
-    this.out.connect(this.master).connect(this.ctx.destination);
+    this.master.connect(this.ctx.destination);
+    // two buses: the war around (fires, guns, jets, explosions: atmosphere.js, warfront.js, nuclear.js)
+    // goes to `out`, the alert itself (phone tone, siren, broadcast) to `alertBus`. Each has its own
+    // compressor, so a loud explosion can no longer squeeze the phone tone down to nothing, and the
+    // war can be turned down while the 문자 arrives (duck)
+    this.out = this.ctx.createDynamicsCompressor();
+    this.warGain = this.ctx.createGain();
+    this.out.connect(this.warGain).connect(this.master);
+    this.alertBus = this.ctx.createDynamicsCompressor();
+    this.alertBus.threshold.value = -10;
+    this.alertBus.ratio.value = 4;
+    this.alertBus.connect(this.master);
     this.playing = new Set();
   }
   get running() { return this.ctx.state === 'running'; }
@@ -60,9 +70,16 @@ export class AlertAudio {
     for (const n of h.nodes) if (n.stop) n.stop(t + fade);
   }
   stopAll() { for (const h of [...this.playing]) this.stop(h); }
+  // the war sounds go quiet for `sec` seconds (the 문자 tone is heard clearly), then come back
+  duck(sec, level = 0.25) {
+    const g = this.warGain.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(level, t, 0.08);
+    g.setTargetAtTime(1, t + sec, 0.8);
+  }
 
   // 위급재난문자 attention signal: 853 Hz + 960 Hz together, long-short-short
-  phoneTone(volume = 0.22) {
+  phoneTone(volume = 0.3) {
     const t0 = this.ctx.currentTime + 0.05;
     const env = this.ctx.createGain();
     env.gain.value = 0;
@@ -80,7 +97,7 @@ export class AlertAudio {
       o.start(t0);
       return o;
     });
-    env.connect(this.out);
+    env.connect(this.alertBus);
     return this.track([...oscs, env], end);
   }
 
@@ -106,7 +123,7 @@ export class AlertAudio {
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = kind === 'ok' ? 6000 : 1400;
     env.gain.value = volume;
-    env.connect(lp).connect(this.out);
+    env.connect(lp).connect(this.alertBus);
     const end = t0 + Math.max(...notes.map(([, s, len]) => s + len)) + 0.1;
     return this.track([...oscs, lp, env], end);
   }
@@ -137,7 +154,7 @@ export class AlertAudio {
     drive.connect(out);
     drive.connect(echo).connect(fb).connect(echo);
     echo.connect(wet).connect(out);
-    out.connect(this.out);
+    out.connect(this.alertBus);
     src.start(t0);
     return this.track([src, hp, lp, peak, drive, echo, fb, wet, out], t0 + buffer.duration + 1.2);
   }
@@ -192,7 +209,7 @@ export class AlertAudio {
     const out = c.createGain();
     env.connect(out);
     wet.connect(out);
-    out.connect(this.out);
+    out.connect(this.alertBus);
     return this.track([freq, ...oscs, mix, lp, env, echo, fb, wet, out], end + 1.5);
   }
 }
@@ -352,9 +369,19 @@ export class AlertDelivery {
     // If the audio has been suspended (the browser does that to a page in the background), wake it
     // first, or the tone would be skipped
     const sounds = () => {
-      if (token !== this.voice.token || !this.audio.running) return;
+      if (token !== this.voice.token) return;
+      if (!this.audio.running) {                       // still asleep: play as soon as the player clicks or presses a key
+        console.warn('[경보음] 오디오가 꺼져 있어 다음 클릭이나 키 입력 때 재생합니다:', this.audio.ctx.state);
+        const retry = () => { removeEventListener('pointerdown', retry, true); removeEventListener('keydown', retry, true);
+          this.audio.ctx.resume().then(sounds).catch(() => {}); };
+        addEventListener('pointerdown', retry, true);
+        addEventListener('keydown', retry, true);
+        return;
+      }
+      this.audio.duck(a.siren ? 6 : 4.5);              // the war goes quiet while the tone rings
       this.toneH = this.audio.phoneTone();
       if (a.siren) this.sirenH = this.audio.siren();
+      console.info(`[경보음] ${s.name}: 휴대폰 경보음${a.siren ? ' + 사이렌' : ''} 재생`);
     };
     if (this.audio.running) sounds();
     else this.audio.ctx.resume().then(sounds).catch(() => {});

@@ -76,6 +76,7 @@ export class PlaceMarkers {
 // "집" -> "집으로", "지하 대피소" -> "지하 대피소로" (a final consonant other than ㄹ takes 으로);
 // a note in brackets is dropped: "광장 (주민 집결지)" -> "광장으로"
 const RETRY_MSG = 6;     // s the reason and the answer stay at the top after a failed stage restarts
+const LAST_BANNER_DELAY = 3.5;   // s of 만세 before the last 성공 banner covers the plaza
 
 function toward(name) {
   const w = name.replace(/\s*\(.*\)$/, '');
@@ -127,9 +128,15 @@ export class StageHud {
       this.drawList();
       this.hideMsg();
       const last = this.m.index + 1 >= this.m.stages.length;
-      this.showBanner(last ? 'ok low' : 'ok', last ? '경보 해제! 만세!' : '통과!',
-        last ? `모두 무사히 살아남았습니다 · ${rec.time.toFixed(1)}초` : `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
+      const show = () => this.showBanner(last ? 'ok low' : 'ok', last ? '성공하셨습니다!' : '통과!',
+        last ? `모든 경보에서 무사히 대피했습니다 · ${rec.time.toFixed(1)}초` : `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
         this.m.waitKey ? (last ? '아무 키나 누르면 결과를 봅니다' : '아무 키나 누르면 다음 경보로 넘어갑니다') : '');
+      if (!last) { show(); return; }
+      // the last one: first the residents' 만세 with nothing in front of it, then the banner
+      // (a key press counts from when the banner shows, so it cannot skip past the cheering)
+      this.m.shownAt = performance.now() + LAST_BANNER_DELAY * 1000;
+      clearTimeout(this.lastTimer);
+      this.lastTimer = setTimeout(() => { if (this.m.state === 'cleared') show(); }, LAST_BANNER_DELAY * 1000);
     });
     machine.on('fail', (s, info) => {
       this.hideMsg();
