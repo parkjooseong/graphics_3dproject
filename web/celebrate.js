@@ -25,15 +25,15 @@ export const cheerClock = { t: 0 };
 const MANSE = 1.6;                           // s per 만세
 const ARM_DOWN = -1.2, ARM_UP = 0.95;        // rad about z: along the body .. up and out in a V (straight up hides behind the big heads)
 const ease = (x) => x * x * (3 - 2 * x);
-export function raiseArms(obj) {
+export function raiseArms(obj, t = cheerClock.t) {
   const b = obj.userData.cheerBones ??= {
     l: obj.getObjectByName('arm-left'), r: obj.getObjectByName('arm-right'), root: obj.getObjectByName('root') };
-  const u = cheerClock.t % MANSE;
+  const u = t % MANSE;
   let k;                                     // 0 = arms down .. 1 = arms up
   if (u < 0.28) k = ease(u / 0.28);          // up fast: "만세!"
   else if (u < 0.95) k = 1;                  // hold
   else k = 1 - ease(Math.min(1, (u - 0.95) / 0.45));   // down, then wait a moment
-  const a = ARM_DOWN + (ARM_UP - ARM_DOWN) * k + (k === 1 ? 0.06 * Math.sin(cheerClock.t * 20) : 0);
+  const a = ARM_DOWN + (ARM_UP - ARM_DOWN) * k + (k === 1 ? 0.06 * Math.sin(t * 20) : 0);
   if (b.l) b.l.rotation.set(0, 0, a);
   if (b.r) b.r.rotation.set(0, 0, -a);
   if (b.root) b.root.position.y = u < 0.5 ? Math.sin((u / 0.5) * Math.PI) * 0.12 : 0;   // a hop with the arms
@@ -106,6 +106,7 @@ export class Crowd {
       p.obj.visible = true;
       p.obj.position.copy(p.from);
       p.wait = p.delay;
+      p.here = 0;
       p.obj.rotation.y = Math.atan2(p.slot.x - p.from.x, p.slot.z - p.from.z);
       p.anim.play('idle');
     }
@@ -139,10 +140,12 @@ export class Crowd {
           const c = PLAZA.clone().sub(p.obj.position);
           p.obj.rotation.y = Math.atan2(c.x, c.z);
           p.anim.play('idle');
+          p.here = (p.here ?? 0) + dt;             // arrived: already cheering, each on their own beat
         }
       }
       p.anim.update(dt);
       if (this.cheering) raiseArms(p.obj);
+      else if (p.here > 0) raiseArms(p.obj, p.here + p.phase);
     }
   }
 }
