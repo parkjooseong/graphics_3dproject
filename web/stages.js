@@ -42,6 +42,12 @@ export const ACTIONS = {
   'ventilation-off': '환기장치 끄기',
   'seal-vents':      '환기구 막기',
 };
+// the room each action's object is in (actions.js): the checklist puts the ones in the stage's
+// target after "go there" and the ones to take along before it
+export const ACTION_AT = {
+  'radio': 'home', 'gas-valve': 'home', 'gear-check': 'home', 'survival-bag': 'home',
+  'gas-mask': 'underground', 'seal-vents': 'underground', 'close-windows': 'upstairs', 'ventilation-off': 'upstairs',
+};
 
 // Places the stages ask for. The three shelters are rooms behind an entrance (layout.js):
 // being inside the room is being at the place. The plaza is an open-air ring in the town.
