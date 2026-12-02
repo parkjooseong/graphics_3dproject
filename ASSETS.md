@@ -138,6 +138,19 @@ Kenney Particle Pack 1.1 (https://kenney.nl/assets/particle-pack, CC0)의 `PNG (
 | `fire_atlas.png` | fire_01, flame_02, flame_05, spark_05 | 불꽃 (0-2), 불티 (3) |
 | `scorch.png` | scorch_02 | 불타는 차 밑 그을음 |
 
+## 미니맵 아이콘 (`assets/icons/twemoji`)
+
+Twemoji (https://github.com/jdecked/twemoji)의 SVG 네 장입니다. npm 패키지 `@twemoji/svg` 15.0.0에서 받았습니다. 그림은 **CC BY 4.0**이라 출처 표기가 필요합니다(폴더의 `LICENSE.txt`).
+
+| 파일 | 그림 | 미니맵에서 |
+|---|---|---|
+| `1f3e0.svg` | 🏠 집 | 우리 집 |
+| `1f3e2.svg` | 🏢 빌딩 | 고층 건물 |
+| `1f6e1.svg` | 🛡️ 방패 | 민방위 대피소 |
+| `26f2.svg` | ⛲ 분수 | 광장 (주민 집결지) |
+
+보고서용 출처 문구: "Twemoji" by Twitter, Inc and other contributors (jdecked/twemoji), licensed under CC BY 4.0
+
 ## PBR 텍스처 (ambientCG, ambientcg.com)
 
 각 폴더에 Color, NormalGL(OpenGL 방향 normal map), Roughness, AmbientOcclusion 네 장이 있습니다(1K JPG).

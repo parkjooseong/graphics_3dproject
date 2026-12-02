@@ -1,0 +1,7 @@
+Twemoji graphics (https://github.com/jdecked/twemoji)
+Copyright 2019 Twitter, Inc and other contributors; Copyright 2024 jdecked and other contributors
+Graphics licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+SVG files from the npm package @twemoji/svg 15.0.0 (MIT).
+
+Used on the minimap: 1f3e0 house (우리 집), 1f3e2 office building (고층 건물),
+1f6e1 shield (민방위 대피소), 26f2 fountain (광장).
