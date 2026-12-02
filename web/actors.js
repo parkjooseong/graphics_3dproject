@@ -93,7 +93,7 @@ export class Player {
     if (cheer) { this.emote = 0; this.anim.play('idle'); }
     else if (this.emote <= 0) this.anim.play(speed === 0 ? (this.pose ?? 'idle') : sprint ? 'sprint' : 'walk');
     this.anim.update(dt);
-    if (cheer) raiseArms(this.obj, this.t);
+    if (cheer) raiseArms(this.obj);
     else if (this.obj.userData.cheerBones?.root) this.obj.userData.cheerBones.root.position.y = 0;
   }
 }

@@ -21,7 +21,7 @@ import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
-import { Peace, Crowd } from './celebrate.js';
+import { Peace, Crowd, cheerClock } from './celebrate.js';
 import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
 import { WarFront, MILITARY, tintMilitary, buildSandbags } from './warfront.js';
 import { BvhView, bvhBench } from './bvhview.js';
@@ -348,6 +348,14 @@ stages.on('alert', (s) => {
   if (last) crowd.start(); else crowd.hide();
   player.cheering = false;
 });
+let manseShown = -1;
+const manseTag = Object.assign(document.createElement('div'), { id: 'manse', textContent: '만세!' });
+document.body.append(manseTag);
+function popManse() {
+  manseTag.classList.remove('pop');
+  void manseTag.offsetWidth;                         // restart the CSS animation
+  manseTag.classList.add('pop');
+}
 stages.on('clear', (s) => {
   if (s.id !== 'all-clear') return;
   crowd.cheer(player.pos);
@@ -629,6 +637,9 @@ function step(dt) {
   peace.update(dt);
   landmarks.update(dt);
   crowd.update(dt);
+  // "만세!" pops up over the plaza each time everyone throws their arms up
+  const manseNow = crowd.cheering ? Math.floor(cheerClock.t / 1.6) : -1;
+  if (manseNow !== manseShown) { manseShown = manseNow; if (manseNow >= 0) popManse(); }
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
