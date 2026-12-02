@@ -264,10 +264,10 @@ if (params.get('guide')) window.guideForTest = guide;
 const landmarks = new Landmarks(scene, props, stages);
 colliders.push(...landmarks.signs);
 if (landmarks.tower) props.push({ obj: landmarks.root.getObjectByName('tower'), box: landmarks.tower.box });   // hides signs behind it
-minimap.addLandmark([PLAZA_CENTER[0], -5], '🙌', '#1d5fa8');   // 광장 (주민 집결지)
-minimap.addLandmark([-30, 0], '🛡️', '#0f8a3c');                  // 민방위 대피소 (지하철역)
-minimap.addLandmark([36, 0], '🏢', '#5b4fc4');                   // 고층 건물
-minimap.addLandmark([12, -27], '🏠', '#c0662a');                  // 우리 집
+minimap.addLandmark([PLAZA_CENTER[0], -5], 'plaza', '#1d5fa8');   // 광장 (주민 집결지)
+minimap.addLandmark([-30, 0], 'shelter', '#0f8a3c');                  // 민방위 대피소 (지하철역)
+minimap.addLandmark([36, 0], 'tower', '#5b4fc4');                   // 고층 건물
+minimap.addLandmark([12, -27], 'home', '#c0662a');                  // 우리 집
 const signs = new Signs(scene, props, camera);
 new BvhView(scene, camera, signs, colliders);         // V: the BVH boxes by level, K: BVH off / on (bvhview.js)
 if (params.get('bvhbench')) bvhBench(signs, colliders, camera);
