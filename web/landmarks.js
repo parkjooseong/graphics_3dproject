@@ -1,7 +1,7 @@
 // The three places the alerts send the player to, made easy to find from a distance:
 //   광장 (주민 집결지)  a round paved square (canvas brick texture) with a stone border around the
 //                      monument, benches, street lights and flower beds on its edge (PLAZA_PROPS,
-//                      models placed by main.js like scene.json props) and a 주민 집결지 sign
+//                      models placed by main.js like scene.json props)
 //   지하 대피소        a big glowing green 민방위 대피소 sign over the subway entrance, a yellow
 //                      guide line with arrows on the ground from the square to it, and during an
 //                      alert a green light beam and a bobbing marker above it
@@ -122,10 +122,6 @@ export class Landmarks {
     border.position.set(cx, 0.08, cz);
     border.receiveShadow = true;
     this.root.add(disk, border);
-    // a 주민 집결지 sign at the square's north edge, facing the road
-    const sign = this.postSign('광장 · 주민 집결지', '경보 해제 후 모이는 곳', [cx + 2.4, cz - PLAZA_R - 0.9], 0,
-      { bg: '#1d5fa8', title: '주민 집결지 표지', text: '경보가 해제되면 주민들이 모이는 광장입니다.' });
-    sign.position.y += 0.2;
   }
 
   // a sign board on two posts; at = [x, z], rot = heading of its face (rad)
