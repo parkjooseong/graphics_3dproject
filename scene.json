@@ -972,15 +972,6 @@
    "rotY": 260.6
   },
   {
-   "model": "nature-kit/flower_redA.glb",
-   "pos": [
-    5.83,
-    0.0,
-    -6.03
-   ],
-   "rotY": 194.1
-  },
-  {
    "model": "nature-kit/rock_largeA.glb",
    "pos": [
     -14,
