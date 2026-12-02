@@ -198,6 +198,20 @@ export class Landmarks {
   // ---------------------------------------------------------- 상가 건물 (고층)
   buildTower(base) {
     if (!base) return;
+    // the round turbine vent on the building's lower roof goes to the other side of that roof: the
+    // model is one mesh, so its vertices (a small box in the model's own units) are moved over
+    base.obj.traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry = m.geometry.clone();
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        if (x > -0.3 && x < -0.2 && y > 0.79 && y < 0.9 && z > -0.3 && z < -0.18) p.setX(i, x + 0.503);
+      }
+      p.needsUpdate = true;
+      m.geometry.computeBoundingBox();
+      m.geometry.computeBoundingSphere();
+    });
     const b = base.box, top = b.max.y;
     const w = (b.max.x - b.min.x) * 0.82, d = (b.max.z - b.min.z) * 0.82, H = 16;
     const [cx, cz] = [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
