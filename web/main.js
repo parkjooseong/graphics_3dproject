@@ -322,9 +322,12 @@ function char(obj, k, keep = null) {
 }
 // 화생방경보: chemical gas lies low over the streets (atmosphere.js)
 // and the town's haze thickens (nuclear.js resets the outdoor fog on every alert, before this)
+const GAS_TINT = new THREE.Color('#878a52');
 const gasFog = (on) => {
-  lighting.outdoor.fog = nuclear.outdoorBase.fog * (on ? 1.8 : 1);
-  if (!lighting.current) scene.fog.density = lighting.outdoor.fog;
+  lighting.outdoor.fog = nuclear.outdoorBase.fog * (on ? 2.6 : 1);
+  sky.copy(nuclear.skyBase);                         // the haze (and sky) turns a sickly yellow-green
+  if (on) sky.lerp(GAS_TINT, 0.45);
+  if (!lighting.current) { scene.fog.density = lighting.outdoor.fog; scene.fog.color.copy(sky); }
 };
 stages.on('alert', (s) => { atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
 stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); gasFog(false); } });
