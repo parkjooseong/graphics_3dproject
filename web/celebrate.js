@@ -23,7 +23,7 @@ const WALK = 1.6;                            // m/s
 // so it wins over the clip
 export const cheerClock = { t: 0 };
 const MANSE = 1.6;                           // s per 만세
-const ARM_DOWN = -1.25, ARM_UP = 1.5;        // rad about z: along the body .. straight up
+const ARM_DOWN = -1.2, ARM_UP = 0.95;        // rad about z: along the body .. up and out in a V (straight up hides behind the big heads)
 const ease = (x) => x * x * (3 - 2 * x);
 export function raiseArms(obj) {
   const b = obj.userData.cheerBones ??= {
