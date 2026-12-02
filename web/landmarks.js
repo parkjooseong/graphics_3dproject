@@ -1,7 +1,7 @@
 // The three places the alerts send the player to, made easy to find from a distance:
 //   광장 (주민 집결지)  a round paved square (canvas brick texture) with a stone border around the
 //                      monument, benches, street lights and flower beds on its edge (PLAZA_PROPS,
-//                      models placed by main.js like scene.json props) and a 주민 집결지 sign
+//                      models placed by main.js like scene.json props)
 //   지하 대피소        a big glowing green 민방위 대피소 sign over the subway entrance, a yellow
 //                      guide line with arrows on the ground from the square to it, and during an
 //                      alert a green light beam and a bobbing marker above it
@@ -122,10 +122,6 @@ export class Landmarks {
     border.position.set(cx, 0.08, cz);
     border.receiveShadow = true;
     this.root.add(disk, border);
-    // a 주민 집결지 sign at the square's north edge, facing the road
-    const sign = this.postSign('광장 · 주민 집결지', '경보 해제 후 모이는 곳', [cx + 2.4, cz - PLAZA_R - 0.9], 0,
-      { bg: '#1d5fa8', title: '주민 집결지 표지', text: '경보가 해제되면 주민들이 모이는 광장입니다.' });
-    sign.position.y += 0.2;
   }
 
   // a sign board on two posts; at = [x, z], rot = heading of its face (rad)
@@ -202,6 +198,20 @@ export class Landmarks {
   // ---------------------------------------------------------- 상가 건물 (고층)
   buildTower(base) {
     if (!base) return;
+    // the round turbine vent on the building's lower roof goes to the other side of that roof: the
+    // model is one mesh, so its vertices (a small box in the model's own units) are moved over
+    base.obj.traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry = m.geometry.clone();
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        if (x > -0.3 && x < -0.2 && y > 0.79 && y < 0.9 && z > -0.3 && z < -0.18) p.setX(i, x + 0.503);
+      }
+      p.needsUpdate = true;
+      m.geometry.computeBoundingBox();
+      m.geometry.computeBoundingSphere();
+    });
     const b = base.box, top = b.max.y;
     const w = (b.max.x - b.min.x) * 0.82, d = (b.max.z - b.min.z) * 0.82, H = 16;
     const [cx, cz] = [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];

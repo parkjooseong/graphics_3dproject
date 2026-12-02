@@ -4,7 +4,7 @@
 //   - the camera looks straight down with "up" = -Z, so north is up on the map
 //   - three.js culls objects outside the camera frustum by itself
 //   - icons live on layer 1, which only the minimap camera renders
-//   - "전체 보기" (button or Tab): the map grows from the corner and shows the whole town (FULL)
+//   - "전체 보기" (button or Tab): the map grows a little in its corner and shows the whole town (FULL)
 import * as THREE from 'three';
 
 export const SIZE = 240;     // CSS pixels
@@ -14,6 +14,7 @@ const ICON_LAYER = 1;
 const Y = 40;                // icons float above everything
 const FULL = { range: 66, center: new THREE.Vector3(0, 0, -2) };   // the whole town (x -62..62, z -48..48)
 const GROW = 0.25;           // s to open / close the big map
+const BIG = 400;             // CSS pixels: the big map's size
 
 function icon(geometry, color, order) {
   const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false }));
@@ -63,17 +64,37 @@ export class Minimap {
     this.button.classList.toggle('on', on);
   }
 
-  // a round icon with an emoji for a place (landmarks.js), drawn where the place is: off the map it is
-  // not shown (open the whole map to find it)
-  addLandmark([x, z], emoji, color) {
+  // a small picture of the place itself (a house, a tall building, the shelter, the square), drawn
+  // on a canvas with a white edge so it stands out on the map. It sits where the place is: off the
+  // map it is not shown (open the whole map to find it). kind = 'home' | 'tower' | 'shelter' | 'plaza'
+  addLandmark([x, z], kind, color) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
-    g.fillStyle = color; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '64px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    g.fillText(emoji, 64, 70);
+    g.lineJoin = 'round';
+    const shape = (draw) => {                        // white edge, then the colour fill
+      g.beginPath(); draw(); g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.stroke();
+      g.fillStyle = color; g.fill();
+    };
+    const hole = (x0, y0, w, h, fill = '#ffffff') => { g.fillStyle = fill; g.fillRect(x0, y0, w, h); };
+    if (kind === 'home') {                           // a house: pitched roof, walls, door and a window
+      shape(() => { g.moveTo(64, 14); g.lineTo(116, 60); g.lineTo(102, 60); g.lineTo(102, 112); g.lineTo(26, 112);
+        g.lineTo(26, 60); g.lineTo(12, 60); g.closePath(); });
+      hole(54, 78, 20, 34); hole(34, 68, 14, 14); hole(80, 68, 14, 14);
+    } else if (kind === 'tower') {                   // a tall building with rows of windows
+      shape(() => { g.rect(38, 8, 52, 108); });
+      for (let r = 0; r < 6; r++) for (const cx of [46, 59, 72]) hole(cx, 16 + r * 15, 9, 9);
+      hole(56, 104, 16, 12);
+    } else if (kind === 'shelter') {                 // the shelter: a low building with steps going down
+      shape(() => { g.moveTo(12, 56); g.lineTo(64, 20); g.lineTo(116, 56); g.lineTo(116, 112); g.lineTo(12, 112); g.closePath(); });
+      g.fillStyle = '#ffffff';
+      for (let k = 0; k < 4; k++) g.fillRect(36 + k * 8, 66 + k * 11, 56 - k * 16, 8);   // stairs into the ground
+      g.beginPath(); g.moveTo(64, 30); g.lineTo(74, 44); g.lineTo(54, 44); g.closePath(); g.fill();
+    } else {                                         // the square: a round plaza with a flag in the middle
+      shape(() => { g.ellipse(64, 92, 50, 22, 0, 0, Math.PI * 2); });
+      g.fillStyle = '#ffffff'; g.fillRect(60, 18, 7, 74);
+      shape(() => { g.moveTo(67, 18); g.lineTo(108, 30); g.lineTo(67, 44); g.closePath(); });
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const s = RANGE * 0.2;
@@ -99,10 +120,10 @@ export class Minimap {
     // grow / shrink: size on screen, how much of the town it shows, where it looks
     this.k = THREE.MathUtils.clamp(this.k + (this.big ? 1 : -1) * dt / GROW, 0, 1);
     const e = this.k * this.k * (3 - 2 * this.k);
-    const bigTop = 112;                              // the big map starts under the stage banner
-    const bigSize = Math.max(SIZE, Math.min(innerHeight - bigTop - MARGIN - 44, innerWidth - 2 * MARGIN, 640));
+    // the big map stays in the top-right corner and only grows a little (it does not move)
+    const bigSize = Math.max(SIZE, Math.min(BIG, innerHeight - 2 * MARGIN - 44, innerWidth * 0.4));
     this.size = Math.round(SIZE + (bigSize - SIZE) * e);
-    this.top = Math.round(MARGIN + (bigTop - MARGIN) * e);
+    this.top = MARGIN;
     this.range = RANGE + (FULL.range - RANGE) * e;
     const r = this.range;
     Object.assign(this.camera, { left: -r, right: r, top: r, bottom: -r });

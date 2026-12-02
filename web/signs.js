@@ -29,6 +29,7 @@ export const OUTLINE_LAYER = 2;      // only the main camera draws outlines, not
 const PAD = 0.04;                    // outline 4 cm outside the sign
 const XRAY_RANGE = 45;               // m: hidden shelter signs further than this stay hidden
 // thin or flat things never hide a sign: their AABB is mostly empty air (a street light's arm)
+const FOLIAGE = ['tree', 'bush', 'hedge', 'shrub', 'cactus'];   // not walls for the dashed outline
 const SEE_THROUGH = ['light', 'traffic', 'parasol', 'flower', 'grass', 'plant', 'road', 'tile', 'driveway', 'path'];
 
 // shelter signs in the town: a green 민방위 대피소 plate on a post, facing the road
@@ -124,9 +125,14 @@ export class Signs {
     });
     // occluders: prop boxes that are not signs and do not hold one (the 방독면 cabinet holds its plate)
     const holds = (o) => this.signs.some((s) => { for (let p = s.obj; p; p = p.parent) if (p === o) return true; return false; });
-    this.occluders = props.filter((p) => !SEE_THROUGH.some((k) => p.obj.name.includes(k))
-      && p.box.max.y - p.box.min.y > 0.4 && !holds(p.obj)).map((p) => p.box);
+    const occ = props.filter((p) => !SEE_THROUGH.some((k) => p.obj.name.includes(k))
+      && p.box.max.y - p.box.min.y > 0.4 && !holds(p.obj));
+    this.occluders = occ.map((p) => p.box);
     this.tree = new BVH(this.occluders);  // the boxes do not move (rest pose), so it is built once
+    // the dashed outline is only for a sign behind a building: a tree's box is mostly air around the
+    // leaves, and an outline drawn over a tree looked like a bug
+    this.walls = occ.filter((p) => !FOLIAGE.some((k) => p.obj.name.includes(k))).map((p) => p.box);
+    this.wallTree = new BVH(this.walls);
     this.useBVH = true;
     this.planes = [];
   }
@@ -144,9 +150,10 @@ export class Signs {
 
   // true when an occluder box is entered in front of t (boxes the ray starts inside do not count:
   // the camera can be inside a tree's box)
-  blocked(ray, t) {
-    if (this.useBVH) return this.tree.raycast(ray, t, (i, near) => near >= 0);
-    for (const b of this.occluders) {
+  // walls = only buildings and other solid things count (not trees), for the dashed outline
+  blocked(ray, t, walls = false) {
+    if (this.useBVH) return (walls ? this.wallTree : this.tree).raycast(ray, t, (i, near) => near >= 0);
+    for (const b of walls ? this.walls : this.occluders) {
       const h = raySlab(ray, b);
       if (h && h.near >= 0 && h.near < t) return true;
     }
@@ -186,7 +193,7 @@ export class Signs {
           ray.origin.copy(this.camera.position);
           ray.direction.subVectors(centre, ray.origin).normalize();
           const t = rayAABB(ray, s.box);
-          hidden = t !== null && this.blocked(ray, t);
+          hidden = t !== null && this.blocked(ray, t, true);
         }
       }
       s.xray.visible = hidden;

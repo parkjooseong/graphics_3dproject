@@ -347,24 +347,31 @@ export class AlertDelivery {
     this.note(`alert:${s.id}`);
     // 1. 위급재난문자 arrives with its tone
     this.phone.show(fill(a.sms, v));
-    if (this.audio.running) this.toneH = this.audio.phoneTone();
+    // the sounds of the alert start at once: the phone's tone and, for 공습·핵, the siren (it used to
+    // come only after the first announcement, so a quick player was already safe before it played).
+    // If the audio has been suspended (the browser does that to a page in the background), wake it
+    // first, or the tone would be skipped
+    const sounds = () => {
+      if (token !== this.voice.token || !this.audio.running) return;
+      this.toneH = this.audio.phoneTone();
+      if (a.siren) this.sirenH = this.audio.siren();
+    };
+    if (this.audio.running) sounds();
+    else this.audio.ctx.resume().then(sounds).catch(() => {});
     this.note('phone');
-    await this.wait(2.0, token);                          // let the first long tone be heard
-    if (token !== this.voice.token) return;
-    if (this.toneH) this.toneH.gain.gain.setTargetAtTime(0.06, this.audio.ctx.currentTime, 0.2);   // keep ringing under the voice
-    // 2. 민방위 경보 방송, with the siren between the announcement and its repeat (공습·핵)
-    this.note('broadcast');
-    if (!(await this.voice.run(a.broadcast.map((x) => fill(x, v)), token))) return;
-    this.note('broadcast-key');
     if (a.siren) {
       this.note('siren');
       this.sirenOn(true);
-      if (this.audio.running) this.sirenH = this.audio.siren();
-      this.voice.el.hidden = true;                         // the siren plays without a caption box
-      await this.wait(SIREN.length, token);
-      this.sirenOn(false);
-      if (token !== this.voice.token) return;
+      this.wait(SIREN.length, token).then(() => { if (token === this.voice.token) this.sirenOn(false); });
     }
+    await this.wait(2.0, token);                          // let the first long tone be heard
+    if (token !== this.voice.token) return;
+    if (this.toneH) this.toneH.gain.gain.setTargetAtTime(0.06, this.audio.ctx.currentTime, 0.2);   // keep ringing under the voice
+    if (this.sirenH) this.sirenH.gain.gain.setTargetAtTime(0.45, this.audio.ctx.currentTime, 0.4);  // the siren goes on under the voice
+    // 2. 민방위 경보 방송 (공습·핵: over the siren)
+    this.note('broadcast');
+    if (!(await this.voice.run(a.broadcast.map((x) => fill(x, v)), token))) return;
+    this.note('broadcast-key');
     if (a.after && !(await this.voice.run(a.after.map((x) => fill(x, v)), token))) return;
     if (a.repeat && !(await this.voice.run([...a.broadcast, ...(a.after ?? [])].map((x) => fill(x, v)), token))) return;   // 해제: 1회 더
     this.note('broadcast-end');
@@ -396,8 +403,9 @@ export class AlertDelivery {
     return this.voice.captions;
   }
   togglePhoneStyle() { this.phone.setStyle(this.phone.style === 'galaxy' ? 'iphone' : 'galaxy'); }
-  // the player closed the big phone: the attention tone stops (the broadcast goes on)
-  phoneRead() { this.audio.stop(this.toneH, 0.05); this.note('phone-ok'); }
+  // the player closed the big phone. The attention tone (one long-short-short round, 4 s) still
+  // plays to its end: stopping it here cut it to a blip when the 문자 was closed quickly
+  phoneRead() { this.note('phone-ok'); }
 
   stop() {
     this.voice.stop();

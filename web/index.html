@@ -69,13 +69,6 @@
   #checklist li.ok { color: #8be0a8; opacity: 1; }
   #checklist li.ok::before { content: '\2713\a0 '; }
   #checklist li.next { color: #ffc83d; font-weight: 700; opacity: 1; }
-  /* 경보해제: "만세!" over the plaza with every cheer (main.js popManse) */
-  #manse { position: fixed; left: 50%; top: 20%; transform: translate(-50%, 0); z-index: 7; pointer-events: none; opacity: 0;
-    font: 900 64px system-ui, "Malgun Gothic", sans-serif; color: #fff; letter-spacing: 4px;
-    text-shadow: 0 0 3px #d0342c, 0 3px 0 #d0342c, 0 6px 14px rgba(0,0,0,0.45); }
-  #manse.pop { animation: manse 1.2s ease-out; }
-  @keyframes manse { 0% { opacity: 0; transform: translate(-50%, 20px) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
-    60% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -24px) scale(1); } }
   #checklist li .blank { display: inline-block; height: 0.95em; vertical-align: baseline; border-bottom: 2px solid currentColor; opacity: 0.85; }
   /* the object in reach: Space or a click uses it (main.js) */
   #use-tip { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 3; padding: 7px 16px;
@@ -232,6 +225,7 @@
   #flash { box-shadow: inset 0 0 90px 22px rgba(255, 40, 40, 0.55); }
   /* 핵 경보 (nuclear.js): the white flash and the "get down" prompt with its countdown */
   #nuke-flash { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 6; }
+  #nuke-dust { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(168,140,114,0.6), rgba(110,86,66,0.95)); opacity: 0; pointer-events: none; z-index: 6; }   /* the shock front going by (nuclear.js) */
   #nuke-prompt { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 7; padding: 14px 26px 16px;
                  border-radius: 12px; background: rgba(120, 20, 10, 0.88); color: #fff; text-align: center;
                  box-shadow: 0 0 40px rgba(255, 200, 120, 0.6); animation: nuke-pulse 0.5s ease-in-out infinite alternate; }
@@ -297,7 +291,7 @@
 <div id="checklist" hidden><div class="hd">할 일</div><ul></ul></div>
 <div id="use-tip" hidden></div>
 <div id="flash"></div>
-<div id="nuke-flash"></div>
+<div id="nuke-flash"></div><div id="nuke-dust"></div>
 <div id="nuke-prompt" hidden><h2>섬광!</h2><p>몇 초 뒤 폭풍과 파편이 날아옵니다. 그 자리에 바로 엎드리세요</p><button>엎드리기<kbd>F</kbd></button><div class="bar"><i></i></div></div>
 <div id="place-note" hidden></div>
 <div id="caption" hidden>
