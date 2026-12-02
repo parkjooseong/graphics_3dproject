@@ -9,7 +9,9 @@
 //   flash   the screen goes white, the sky lights up and a fireball rises far away. The player has
 //           REACT seconds to press F (or the button) and lie down, or to get into a building
 //   down    the player lies face down; the countdown stops until they stand up again
-//   blast   BLAST seconds after the flash the shock wave arrives: the camera shakes, a deep boom
+//   blast   a wall of dust (the shock front) rolls along the ground from ground zero and reaches the
+//           player BLAST seconds after the flash: the camera shakes hard, a deep boom, the screen
+//           goes brown with dust for a moment
 //   after   the player gets up; a mushroom cloud stays on the horizon, the sky turns dusty and ash falls
 // Not getting down in time fails the stage (kind 'flash'), and it starts again from its alert.
 // The white flash follows the N key (alerts.js): with flashes off it is a soft, slow glow instead.
@@ -52,6 +54,8 @@ export class NuclearFlash {
     this.lie = 0;                            // 0 standing .. 1 lying face down
     this.buildCloud();
     this.buildAsh();
+    this.buildShock();
+    this.dust = document.getElementById('nuke-dust');
     // a light from the blast: always in the scene (adding a light later would rebuild every shader)
     this.light = new THREE.DirectionalLight(0xfff1d6, 0);
     this.light.position.copy(GROUND_ZERO).setY(60);
@@ -101,6 +105,37 @@ export class NuclearFlash {
     this.ring.material.opacity = 0.6 * Math.min(1, t / 3);
   }
 
+  // ---------------------------------------------------------- the shock front: a ring of dust on the ground
+  // an open cylinder around ground zero whose radius grows so that it passes the player at BLAST.
+  // A vertical gradient (canvas) makes it thick at the ground and thin at the top
+  buildShock() {
+    const c = document.createElement('canvas');
+    c.width = 4; c.height = 64;
+    const g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,1)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 64);
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true);
+    geo.translate(0, 0.5, 0);
+    this.shock = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xa88c72, map: new THREE.CanvasTexture(c),
+      transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    this.shock.position.copy(GROUND_ZERO);
+    this.shock.visible = false;
+    this.shock.frustumCulled = false;
+    this.scene.add(this.shock);
+  }
+  // t seconds after the flash; dist = how far the player was from ground zero
+  drawShock(t, dist, inside) {
+    const r = dist * t / BLAST;                         // reaches the player at BLAST
+    const past = t - BLAST;                             // s since it went by
+    this.shock.visible = !inside && past < 2.5;
+    if (!this.shock.visible) return;
+    this.shock.scale.set(r, 7 + 5 * Math.min(1, t / BLAST), r);
+    this.shock.material.opacity = 0.8 * Math.min(1, t / 0.8) * (past > 0 ? Math.max(0, 1 - past / 2.5) : 1);
+  }
+
   // ---------------------------------------------------------- ash: points falling slowly around the player
   buildAsh() {
     const pos = new Float32Array(ASH * 3);
@@ -134,7 +169,8 @@ export class NuclearFlash {
     this.boomed = false;
     this.standUp();
     this.hidePrompt();
-    this.cloud.visible = this.ash.visible = false;
+    this.cloud.visible = this.ash.visible = this.shock.visible = false;
+    if (this.dust) this.dust.style.opacity = '0';
     this.ash.material.opacity = 0;
     this.overlay.style.opacity = '0';
     this.light.intensity = 0;
@@ -179,6 +215,7 @@ export class NuclearFlash {
   flash() {
     this.phase = 'flash';
     this.t = 0;
+    this.dist = Math.hypot(this.player.pos.x - GROUND_ZERO.x, this.player.pos.z - GROUND_ZERO.z);
     this.cloud.visible = true;
     this.prompt.hidden = false;
     this.prompt.classList.toggle('soft', !this.flashes());
@@ -247,9 +284,16 @@ export class NuclearFlash {
       }
     }
     // the shock wave
+    this.drawShock(this.t, this.dist ?? 200, inside);
     if (!this.boomed && this.t >= BLAST) { this.boomed = true; this.boom(); }
-    const sh = this.t >= BLAST ? Math.max(0, 1 - (this.t - BLAST) / 1.6) * (inside ? 0.04 : 0.18) : 0;
-    this.shake.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+    // the shake: a hard jolt that rolls on for 2.5 s (a low sway plus a fast rattle), and the air
+    // full of brown dust for a moment as the front goes by
+    const past = this.t - BLAST;
+    const sh = past >= 0 ? Math.max(0, 1 - past / 2.5) ** 1.5 * (inside ? 0.06 : 0.4) : 0;
+    const w = this.t * 9;
+    this.shake.set((Math.sin(w) * 0.6 + (Math.random() - 0.5)) * sh, (Math.sin(w * 1.3 + 1) * 0.4 + (Math.random() - 0.5) * 0.6) * sh,
+                   (Math.cos(w * 0.8) * 0.6 + (Math.random() - 0.5)) * sh);
+    if (this.dust) this.dust.style.opacity = past >= 0 && !inside ? (0.55 * Math.exp(-past / 0.9)).toFixed(3) : '0';
 
     if (this.phase === 'down') {           // lie down in 0.4 s; get up STAY_DOWN after the blast
       this.downT += dt;
