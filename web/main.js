@@ -264,9 +264,10 @@ if (params.get('guide')) window.guideForTest = guide;
 const landmarks = new Landmarks(scene, props, stages);
 colliders.push(...landmarks.signs);
 if (landmarks.tower) props.push({ obj: landmarks.root.getObjectByName('tower'), box: landmarks.tower.box });   // hides signs behind it
-minimap.addLandmark([PLAZA_CENTER[0], -5], '광장', '#1d5fa8');
-minimap.addLandmark([-30, 0], '대피소', '#0f8a3c');
-minimap.addLandmark([36, 0], '고층', '#5b4fc4');
+minimap.addLandmark([PLAZA_CENTER[0], -5], '🙌', '#1d5fa8');   // 광장 (주민 집결지)
+minimap.addLandmark([-30, 0], '🛡️', '#0f8a3c');                  // 민방위 대피소 (지하철역)
+minimap.addLandmark([36, 0], '🏢', '#5b4fc4');                   // 고층 건물
+minimap.addLandmark([12, -27], '🏠', '#c0662a');                  // 우리 집
 const signs = new Signs(scene, props, camera);
 new BvhView(scene, camera, signs, colliders);         // V: the BVH boxes by level, K: BVH off / on (bvhview.js)
 if (params.get('bvhbench')) bvhBench(signs, colliders, camera);
@@ -486,6 +487,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   keys.add(e.code);
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) minimap.toggle(); }   // the whole map
   if (e.code === 'KeyG' && !e.repeat) guide.toggle();
   if (e.code === 'KeyB') colliderView.visible = !colliderView.visible;
   if (e.code === 'KeyO' && !e.repeat) signs.setEnabled(!signs.enabled);   // sign outlines off / on (fps comparison)
@@ -642,7 +644,7 @@ function step(dt) {
   if (manseNow !== manseShown) { manseShown = manseNow; if (manseNow >= 0) popManse(); }
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
-  minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });
+  minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw }, dt);
   stages.update(dt, player.pos);
   markers.update(dt);
   guide.update(dt, player.pos, doors.locked);
