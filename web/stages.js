@@ -312,7 +312,8 @@ export class StageMachine {
     rec.cleared = true;
     rec.time = this.timeLimit - this.timeLeft;
     this.state = 'cleared';
-    this.pause = this.waitKey ? MIN_SHOW : CLEAR_PAUSE;
+    this.pause = CLEAR_PAUSE;
+    this.shownAt = performance.now();
     this.emit('clear', s, rec);
   }
 
@@ -320,7 +321,8 @@ export class StageMachine {
     this.records[this.index].fails.push({ kind: info.kind, place: info.place, at: this.timeLimit - this.timeLeft });
     this.state = 'failed';
     this.failInfo = info;
-    this.pause = this.waitKey ? MIN_SHOW : FAIL_PAUSE;
+    this.pause = FAIL_PAUSE;
+    this.shownAt = performance.now();
     this.emit('fail', this.stage, info);
   }
 
@@ -333,9 +335,10 @@ export class StageMachine {
   }
 
   // waitKey: the player pressed a key on the clear / fail screen: the next alert, or the same one again
-  // (after MIN_SHOW). Returns true if it went on
+  // (once it has been up MIN_SHOW seconds of real time). Returns true if it went on
   proceed(pos) {
-    if ((this.state !== 'cleared' && this.state !== 'failed') || this.pause > 0) return false;
+    if (this.state !== 'cleared' && this.state !== 'failed') return false;
+    if (performance.now() - this.shownAt < MIN_SHOW * 1000) return false;
     this.next(pos);
     return true;
   }
