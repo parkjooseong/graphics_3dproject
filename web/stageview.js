@@ -127,7 +127,8 @@ export class StageHud {
       this.drawList();
       this.hideMsg();
       const last = this.m.index + 1 >= this.m.stages.length;
-      this.showBanner('ok', '통과!', `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
+      this.showBanner(last ? 'ok low' : 'ok', last ? '경보 해제! 만세!' : '통과!',
+        last ? `모두 무사히 살아남았습니다 · ${rec.time.toFixed(1)}초` : `${s.name} 대응 성공 · ${rec.time.toFixed(1)}초`, s.summary,
         this.m.waitKey ? (last ? '아무 키나 누르면 결과를 봅니다' : '아무 키나 누르면 다음 경보로 넘어갑니다') : '');
     });
     machine.on('fail', (s, info) => {
@@ -178,7 +179,7 @@ export class StageHud {
     if (small) card.append(el('div', 'small', small));
     if (hint) card.append(el('div', 'hint', hint));
     const parts = [card];
-    if (kind === 'ok') {
+    if (kind.startsWith('ok')) {
       const colors = ['#ffd35c', '#4fc3ff', '#5ee08a', '#ff7a7a', '#c99bff', '#ffffff'];
       for (let i = 0; i < 70; i++) {
         const c = el('i', 'confetti', '');

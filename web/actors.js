@@ -2,6 +2,7 @@
 // and main.js connects sound effects to it).
 import * as THREE from 'three';
 import { pushOut } from './physics.js';
+import { raiseArms } from './celebrate.js';
 
 export function turnToward(heading, target, rate, dt) {
   let d = (target - heading + Math.PI) % (2 * Math.PI);
@@ -49,6 +50,8 @@ export class Player {
     this.emote = 0;          // seconds left in a one-shot emote
     this.lookAt = null;      // point to turn toward while standing still
     this.pose = null;        // clip to hold instead of idle while standing (phonecall.js: looking at the phone)
+    this.cheering = false;   // 경보해제 cleared: both arms up with the residents (celebrate.js raiseArms)
+    this.t = 0;
     this.onStep = [];        // observers: f(player), once per footstep
     this.stride = 0;
   }
@@ -85,7 +88,12 @@ export class Player {
       this.emote -= dt;
       if (speed > 0) this.emote = 0;
     }
-    if (this.emote <= 0) this.anim.play(speed === 0 ? (this.pose ?? 'idle') : sprint ? 'sprint' : 'walk');
+    this.t += dt;
+    const cheer = this.cheering && speed === 0;
+    if (cheer) { this.emote = 0; this.anim.play('idle'); }
+    else if (this.emote <= 0) this.anim.play(speed === 0 ? (this.pose ?? 'idle') : sprint ? 'sprint' : 'walk');
     this.anim.update(dt);
+    if (cheer) raiseArms(this.obj, this.t);
+    else if (this.obj.userData.cheerBones?.root) this.obj.userData.cheerBones.root.position.y = 0;
   }
 }

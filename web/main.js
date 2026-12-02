@@ -21,6 +21,7 @@ import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
+import { Peace, Crowd } from './celebrate.js';
 import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
@@ -272,10 +273,11 @@ if (burnt) char(burnt.obj, 1);                     // the burning car is charred
 // burnt trees (some still smoking); the small grass fires are atmosphere.js. None of them is a
 // place a stage sends the player to (home, subway, east shops)
 const at = (name, x, z) => props.find((q) => q.obj.name === name && Math.hypot(q.obj.position.x - x, q.obj.position.z - z) < 1);
+const burntHouses = [];                             // their meshes (colour back at the 경보해제)
 for (const [name, x, z] of [['building-type-g', 48, -27], ['building-type-i', -36, 27]]) {
   const h = at(name, x, z);
   if (!h) continue;
-  char(h.obj, 0.85);
+  char(h.obj, 0.85, burntHouses);
   const top = h.box.max.y, c = h.box.getCenter(new THREE.Vector3());
   const front = c.z < 0 ? 1 : -1, face = front > 0 ? h.box.max.z : h.box.min.z;   // the side facing the road
   atmosphere.addFire(c.x - 1.2, c.z + front * 0.8, top * 0.78, 1.3, { smoke: 50, height: 14, light: 7 });   // through the roof
@@ -294,18 +296,46 @@ for (const [name, x, z, smoke] of [['tree-large', -45.72, -34.84, true], ['tree-
   char(t.obj, 1);
   if (smoke) atmosphere.addFire(x, z, t.box.max.y * 0.5, 0.3, { smoke: 14, height: 9, scorch: 3 });
 }
-// fire-blackened: k = 1 coal-black, less keeps some of the colour
-function char(obj, k) {
+// fire-blackened: k = 1 coal-black, less keeps some of the colour. keep = a list for the meshes whose
+// colour comes back at the 경보해제 (celebrate.js Peace)
+function char(obj, k, keep = null) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.material = o.material.clone();
+    if (keep) { o.userData.color0 = o.material.color.clone(); keep.push(o); }
     const black = new THREE.Color(0x1c1816);
     if (k >= 1) { o.material.color.copy(black); o.material.map = null; }
     else o.material.color.lerp(black, k);
     o.material.roughness = 1;
     o.material.needsUpdate = true;
+    if (keep) o.userData.colorWar = o.material.color.clone();
   });
 }
+// 화생방경보: chemical gas lies low over the streets (atmosphere.js)
+// and the town's haze thickens (nuclear.js resets the outdoor fog on every alert, before this)
+const gasFog = (on) => {
+  lighting.outdoor.fog = nuclear.outdoorBase.fog * (on ? 1.8 : 1);
+  if (!lighting.current) scene.fog.density = lighting.outdoor.fog;
+};
+stages.on('alert', (s) => { atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
+stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); gasFog(false); } });
+// 경보해제: the town gets its colours back, residents gather at the plaza, and when the player gets
+// there everyone cheers with both arms up (celebrate.js; Kenney Mini Characters, CC0)
+const peace = new Peace({ scene, sky, lighting, sun, atmosphere, canvas: renderer.domElement,
+  vignette: document.getElementById('war-vignette'), restore: burntHouses });
+const crowd = new Crowd(await Promise.all(['female-a', 'male-a', 'female-c', 'male-c', 'female-d', 'male-d', 'worker',
+  'female-e', 'male-e', 'female-f', 'male-f', 'male-g'].map((n) => place({ model: `mini-characters/character-${n}.glb` }))), Animator);
+stages.on('alert', (s) => {
+  const last = s.id === 'all-clear';
+  peace.set(last);
+  if (last) crowd.start(); else crowd.hide();
+  player.cheering = false;
+});
+stages.on('clear', (s) => {
+  if (s.id !== 'all-clear') return;
+  crowd.cheer(player.pos);
+  player.cheering = true;
+});
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
   for (const ev of ['alert', 'arrive', 'clear', 'fail', 'restart', 'ending']) {
@@ -577,6 +607,8 @@ function step(dt) {
   updateCamera(dt);
   if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
   atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
+  peace.update(dt);
+  crowd.update(dt);
   // third-person games put the ears on the character and turn them with the camera
   sound.setListener(up(player.pos, 1.4), camera.quaternion);
   minimap.update({ player, walkTarget, mainCamera: camera, camYaw: cam.yaw });

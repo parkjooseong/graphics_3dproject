@@ -38,7 +38,7 @@ const skyVert = /* glsl */`
   }`;
 const skyFrag = /* glsl */`
   uniform vec3 uHorizon, uZenith, uSunDir, uFlashDir;
-  uniform float uTime, uFlash;
+  uniform float uTime, uFlash, uPeace;
   varying vec3 vDir;
   // value noise: random values on the integer grid, smoothly interpolated
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -65,6 +65,10 @@ const skyFrag = /* glsl */`
     float n = fbm(uv) * 0.7 + fbm(uv * 2.7 - vec2(uTime * 0.02, 0.0)) * 0.3;
     float cloud = smoothstep(0.42, 0.78, n) * smoothstep(0.0, 0.18, d.y);
     vec3 cloudCol = mix(vec3(0.22, 0.21, 0.22), uHorizon * 0.95, 0.35 + 0.4 * n);
+    // 경보해제 (celebrate.js): white clouds, fewer of them, a blue top
+    cloudCol = mix(cloudCol, vec3(0.97, 0.98, 1.0), uPeace);
+    cloud *= 1.0 - 0.45 * uPeace;
+    col = mix(col, mix(uHorizon, vec3(0.36, 0.58, 0.88), pow(h, 0.6)), uPeace);
     // far explosion: the clouds and the haze in its direction glow orange for a moment
     float toward = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), uFlashDir), 0.0), 6.0);
     float low = 1.0 - smoothstep(0.0, 0.45, d.y);
@@ -151,6 +155,7 @@ class Fire {
   // near fires (in town) stand on y0: the car's bonnet, a roof, the grass
   constructor(x, z, k, maps, { smoke = 60, height = 60, near = false, y0 = 0.6, flames = 40 } = {}) {
     this.x = x; this.z = z; this.k = k; this.height = height * k; this.y0 = y0;
+    this.fade = 1;                                  // 경보해제: the fires go out (Atmosphere.setPeace)
     this.smoke = new Particles(smoke, maps.smoke, THREE.NormalBlending, true);
     this.fire = new Particles(near ? flames : 8, maps.fire, THREE.AdditiveBlending, true);
     // flames: tiles 0-2 of the fire atlas (tile 3 is a spark), nearly upright
@@ -182,7 +187,7 @@ class Fire {
       s.pos[i * 3 + 1] = y + (this.near ? this.y0 + 1.2 * k : 0);
       s.pos[i * 3 + 2] = this.z + wind[1] * y * 0.5 + sz * (0.4 + a * H * 0.12);
       s.size[i] = (this.near ? 1.2 : 9) * k * (0.6 + a * 3.2);
-      s.alpha[i] = Math.min(1, a * 8) * (1 - a * a) * (this.near ? 0.75 : 0.95);
+      s.alpha[i] = Math.min(1, a * 8) * (1 - a * a) * (this.near ? 0.75 : 0.95) * this.fade;
       s.rot[i] += s.spin[i] * dt;                       // puffs turn slowly as they rise
       const dark = 0.08 + a * 0.2;                      // black at the bottom, grey up high
       s.color.set([dark, dark * 0.95, dark * 0.92], i * 3);
@@ -198,10 +203,54 @@ class Fire {
       f.pos[i * 3 + 1] = (this.near ? this.y0 + k * (0.1 + a * 2.2) : a * 6 * k);
       f.pos[i * 3 + 2] = this.z + Math.sin(ang) * r;
       f.size[i] = (this.near ? 2.2 : 8) * k * (1 - a * 0.6) * (0.85 + 0.3 * Math.sin(t * 17 + i * 3));
-      f.alpha[i] = (1 - a) * (this.near ? 0.9 * Math.min(1, 0.45 + 0.55 * k) : 0.55);   // small fires: fewer, fainter flames (no white blob)
+      f.alpha[i] = (1 - a) * (this.near ? 0.9 * Math.min(1, 0.45 + 0.55 * k) : 0.55) * this.fade;   // small fires: fewer, fainter flames (no white blob)
       f.color.set([1.0, 0.25 + (this.near ? 0.35 : 0.15) * (1 - a), 0.05], i * 3);
     }
     f.commit();
+  }
+}
+
+// ------------------------------------------------------------ chemical gas on the streets (화생방경보)
+// big flat smoke puffs lying low over the whole town, a sickly yellow-green grey, drifting with the
+// wind and slowly turning; they fade in and out with setGas
+const GAS_AREA = [-62, -40, 62, 40];                 // x0, z0, x1, z1: the town
+class GroundGas {
+  constructor(map, n = 320) {
+    this.p = new Particles(n, map, THREE.NormalBlending, true);
+    this.level = 0;                                  // 0 = none .. 1 = full
+    this.want = 0;
+    const [x0, z0, x1, z1] = GAS_AREA;
+    this.home = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      this.home[i * 2] = x0 + Math.random() * (x1 - x0);
+      this.home[i * 2 + 1] = z0 + Math.random() * (z1 - z0);
+      this.p.pos[i * 3 + 1] = 0.25 + Math.random() * 1.1;
+      this.p.size[i] = 6 + Math.random() * 7;
+      const g = 0.6 + Math.random() * 0.15;
+      this.p.color.set([g * 0.95, g, g * 0.45], i * 3);
+      this.p.age[i] = Math.random() * 100;
+    }
+    this.p.points.visible = false;
+  }
+  update(dt, wind) {
+    this.level += Math.sign(this.want - this.level) * Math.min(Math.abs(this.want - this.level), dt / 2.5);
+    this.p.points.visible = this.level > 0.001;
+    if (!this.p.points.visible) return;
+    const [x0, z0, x1, z1] = GAS_AREA, w = x1 - x0, d = z1 - z0;
+    for (let i = 0; i < this.p.n; i++) {
+      this.p.age[i] += dt;
+      const t = this.p.age[i];
+      // drift with the wind, wrapping around the town
+      const x = x0 + ((((this.home[i * 2] - x0) + t * wind[0] * 1.5) % w) + w) % w;
+      const z = z0 + ((((this.home[i * 2 + 1] - z0) + t * wind[1] * 1.5) % d) + d) % d;
+      this.p.pos[i * 3] = x + Math.sin(t * 0.3 + i) * 1.2;
+      this.p.pos[i * 3 + 2] = z + Math.cos(t * 0.27 + i * 1.7) * 1.2;
+      this.p.rot[i] += this.p.spin[i] * dt * 0.3;
+      // thinner near the wrap-around edges so puffs do not pop in
+      const edge = Math.min(x - x0, x1 - x, z - z0, z1 - z) / 6;
+      this.p.alpha[i] = this.level * 0.62 * Math.min(1, edge) * (0.75 + 0.25 * Math.sin(t * 0.5 + i));
+    }
+    this.p.commit();
   }
 }
 
@@ -221,7 +270,7 @@ export class Atmosphere {
       uniforms: {
         uHorizon: { value: sky }, uZenith: { value: ZENITH },
         uSunDir: { value: sunDir.clone().negate().normalize() },
-        uFlashDir: { value: new THREE.Vector3(1, 0, 0) }, uFlash: { value: 0 }, uTime: { value: 0 },
+        uFlashDir: { value: new THREE.Vector3(1, 0, 0) }, uFlash: { value: 0 }, uTime: { value: 0 }, uPeace: { value: 0 },
       },
       vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false }));
     this.sky.renderOrder = -10;                         // first, behind everything
@@ -250,6 +299,9 @@ export class Atmosphere {
     this.carLight.userData.base = 5;
     this.root.add(this.carLight);
     this.lights = [this.carLight];
+
+    this.gas = new GroundGas(maps.smoke);
+    this.root.add(this.gas.p.points);
 
     this.embers = new Particles(120, maps.fire, THREE.AdditiveBlending, true);
     this.embers.tile.fill(3);                           // the spark tile
@@ -342,6 +394,16 @@ export class Atmosphere {
   }
 
   setIndoor(on) { this.root.visible = !on; }
+  // 경보해제 (celebrate.js): 0 = war .. 1 = peace: the fires and smoke go out, no more explosions or jets
+  setPeace(k) {
+    this.peace = k;
+    this.sky.material.uniforms.uPeace.value = k;
+    for (const f of this.fires) { f.fade = 1 - k; f.group.visible = k < 0.999; }
+    this.embers.points.visible = k < 0.999;
+    if (k > 0) this.setGas(false, true);
+  }
+  // 화생방경보: gas over the streets (fades in / out over a few seconds); now = no fade
+  setGas(on, now = false) { this.gas.want = on ? 1 : 0; if (now) this.gas.level = this.gas.want; }
 
   // a far explosion: the horizon flashes in its direction, a low rumble comes a little later
   boom() {
@@ -393,7 +455,9 @@ export class Atmosphere {
       return;
     }
     for (const f of this.fires) f.update(dt, this.t, this.wind);
-    this.lights.forEach((l, i) => { l.intensity = l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
+    this.gas.update(dt, this.wind);
+    const war = 1 - (this.peace ?? 0);
+    this.lights.forEach((l, i) => { l.intensity = war * l.userData.base * (1 + 0.5 * Math.sin(this.t * 13 + i * 2) * Math.sin(this.t * 7.3 + i)); });
 
     // embers drift up and with the wind around the player
     this.center.copy(pos);
@@ -404,7 +468,7 @@ export class Atmosphere {
       e.pos[i * 3 + 1] += 0.6 * dt;
       e.pos[i * 3 + 2] += (this.wind[1] * 2 + Math.cos(this.t * 1.7 + i) * 0.3) * dt;
       const a = e.age[i] / e.life[i];
-      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i));
+      e.alpha[i] = Math.min(1, a * 5) * (1 - a) * (0.6 + 0.4 * Math.sin(this.t * 9 + i)) * war;
       const far = Math.abs(e.pos[i * 3] - pos.x) > 16 || Math.abs(e.pos[i * 3 + 2] - pos.z) > 16;
       if (a >= 1 || far) this.respawnEmber(i);
     }
@@ -415,21 +479,21 @@ export class Atmosphere {
       let d = Infinity;                                  // the nearest fire is the one heard
       for (const n of this.near) { const dn = n.distanceTo(pos); if (dn < d) { d = dn; this.carPos.copy(n); } }
       const k = 1 / (1 + Math.max(0, d - 3) / 4);
-      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k : 0, this.audio.ctx.currentTime, 0.1);
+      this.fireGain.gain.setTargetAtTime(this.root.visible ? 0.9 * k * war : 0, this.audio.ctx.currentTime, 0.1);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camQuat ?? new THREE.Quaternion());
       const to = this.carPos.clone().sub(camPos).setY(0).normalize();
       this.firePan.pan.setTargetAtTime(THREE.MathUtils.clamp(to.dot(right), -1, 1) * 0.8, this.audio.ctx.currentTime, 0.1);
     }
     this.nextJet -= dt;
     if (this.nextJet <= 0) {
-      this.jet();
+      if (war >= 1) this.jet();
       this.nextJet = JET_EVERY[0] + Math.random() * (JET_EVERY[1] - JET_EVERY[0]);
     }
 
     // far explosions now and then
     this.nextBoom -= dt;
     if (this.nextBoom <= 0) {
-      this.boom();
+      if (war >= 1) this.boom();
       this.nextBoom = BOOM_EVERY[0] + Math.random() * (BOOM_EVERY[1] - BOOM_EVERY[0]);
     }
     this.flash = Math.max(0, this.flash - dt * 0.8);
