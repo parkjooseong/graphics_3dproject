@@ -5,7 +5,7 @@
 //   - clear: a short celebration (big 통과!, falling confetti) before the next alert
 //   - fail: a red see-through screen over the stopped game ("실패하셨습니다" and the reason), then
 //     after the restart the reason and the answer stay at the top for a few seconds
-//   (the ending's result screen is in quiz.js)
+//   (the ending's result screen is in result.js)
 // All places look the same, so the markers never give the answer away
 // (guide mode turns the target's ring gold and lists every action: guide.js).
 import * as THREE from 'three';
@@ -222,7 +222,7 @@ export class StageHud {
     this.timer.classList.toggle('low', this.m.state === 'running' && t <= 10);
   }
 
-  // the stage banner goes away; main.js runs the after-quiz and shows the result screen (quiz.js)
+  // the stage banner goes away; main.js shows the result screen (result.js)
   showEnding() {
     this.root.hidden = true;
     this.list.hidden = true;

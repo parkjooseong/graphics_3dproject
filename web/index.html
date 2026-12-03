@@ -110,61 +110,25 @@
                              to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); opacity: 0.8; } }
   @keyframes card-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes fail-in { from { opacity: 0; } to { opacity: 1; } }
-  /* before / after quiz and the result screen (quiz.js) */
-  #quiz { position: fixed; inset: 0; z-index: 11; display: flex; align-items: center; justify-content: center;
-          padding: 20px; background: rgba(10, 16, 24, 0.86); color: #fff; }
-  #quiz[hidden] { display: none; }
-  #quiz .card { width: min(640px, 94vw); padding: 22px 26px; border-radius: 14px; background: #1d2834;
-                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
-  #quiz .head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-  #quiz .head .kind { padding: 2px 10px; border-radius: 9px; background: #ffd35c; color: #1b2430; font-weight: 700; }
-  #quiz.after .head .kind { background: #8be0a8; }
-  #quiz .head .count { opacity: 0.7; }
-  #quiz .head .alert { margin-left: auto; color: #ffd35c; font-weight: 700; }
-  #quiz h2 { margin: 14px 0 16px; font-size: 19px; line-height: 1.5; font-weight: 600; word-break: keep-all; }
-  #quiz .options { display: flex; flex-direction: column; gap: 8px; }
-  #quiz .option { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 0; border-radius: 9px;
-                  background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-size: 15px; line-height: 1.4;
-                  text-align: left; cursor: pointer; word-break: keep-all; box-shadow: inset 0 0 0 1.5px transparent; }
-  #quiz .option:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 1.5px #ffd35c; }
-  #quiz .option:disabled { cursor: default; opacity: 0.55; }
-  #quiz .option kbd { flex: none; width: 24px; height: 24px; line-height: 24px; border-radius: 6px; text-align: center;
-                      background: rgba(255, 255, 255, 0.14); font: inherit; font-size: 13px; font-weight: 700; }
-  #quiz .option.right { opacity: 1; background: rgba(63, 174, 106, 0.35); box-shadow: inset 0 0 0 2px #3fae6a; }
-  #quiz .option.wrong { opacity: 1; background: rgba(200, 60, 60, 0.3); box-shadow: inset 0 0 0 2px #e05555; }
-  #quiz .why { margin-top: 14px; padding: 10px 14px; border-radius: 9px; font-size: 14px; line-height: 1.55; word-break: keep-all; }
-  #quiz .why[hidden] { display: none; }
-  #quiz .why b { display: block; margin-bottom: 3px; font-size: 15px; }
-  #quiz .why.ok { background: rgba(63, 174, 106, 0.18); }
-  #quiz .why.ok b { color: #8be0a8; }
-  #quiz .why.bad { background: rgba(224, 85, 85, 0.18); }
-  #quiz .why.bad b { color: #ff9a9a; }
-  #quiz .foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
-  #quiz .foot .note { flex: 1; font-size: 12.5px; opacity: 0.65; word-break: keep-all; }
-  #quiz .foot button, #ending .buttons button { padding: 8px 18px; border: 0; border-radius: 18px; font: inherit; font-size: 14px;
-                                                 cursor: pointer; }
-  #quiz .foot .next { background: #ffd35c; color: #1b2430; font-weight: 700; }
-  #quiz .foot .next[hidden] { display: none; }
-  #quiz .foot .skip { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  /* the result screen after the ending (result.js): one page */
   #ending { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 18px; padding: 20px; background: rgba(10, 16, 24, 0.86); color: #fff; overflow-y: auto; }
   #ending[hidden], #stage[hidden], #stage-msg[hidden] { display: none; }
   #ending h1 { margin: 0; font-size: 34px; color: #ffd35c; }
-  #ending .tiles { display: grid; grid-template-columns: repeat(4, minmax(130px, 170px)); gap: 10px; }
-  #ending .tile { padding: 12px 14px; border-radius: 11px; background: rgba(255, 255, 255, 0.08); }
-  #ending .tile .label { font-size: 13px; opacity: 0.75; }
-  #ending .tile .value { margin-top: 2px; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffd35c; }
-  #ending .tile .sub { margin-top: 2px; font-size: 11.5px; opacity: 0.6; word-break: keep-all; }
   #ending table { border-collapse: collapse; font-size: 14.5px; }
   #ending td, #ending th { padding: 7px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); text-align: left; }
   #ending th { font-size: 13px; opacity: 0.75; font-weight: 600; }
   #ending td.name { color: #ffd35c; font-weight: 700; white-space: nowrap; }
   #ending td.bad { color: #ff9a9a; }
-  #ending td.quiz { white-space: nowrap; font-weight: 700; }
-  #ending td.quiz .o { color: #8be0a8; }
-  #ending td.quiz .x { color: #ff9a9a; }
-  #ending td.how { max-width: 300px; font-size: 13.5px; opacity: 0.9; word-break: keep-all; }
+  #ending td.how { max-width: 460px; font-size: 13.5px; opacity: 0.9; word-break: keep-all; }
+  #ending .total-box { text-align: center; }
+  #ending .total-box .label { font-size: 14px; opacity: 0.75; }
+  #ending .total { font-size: 56px; font-weight: 800; line-height: 1.1; color: #ffd35c; font-variant-numeric: tabular-nums; }
+  #ending .total-sub { font-size: 13.5px; opacity: 0.7; }
+  #ending td.time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #ending td.time .bad { font-size: 12px; color: #ff9a9a; }
   #ending .buttons { display: flex; gap: 10px; }
+  #ending .buttons button { padding: 8px 18px; border: 0; border-radius: 18px; font: inherit; font-size: 14px; cursor: pointer; }
   #ending .buttons .again { background: #ffd35c; color: #1b2430; font-weight: 700; }
   #ending .buttons .save { background: rgba(255, 255, 255, 0.12); color: #fff; }
   /* alert delivery (alerts.js): phone with the 위급재난문자, broadcast captions, siren flash */
@@ -259,7 +223,6 @@
   #gate[hidden] { display: none; }
   #gate h1 { margin: 0; font-size: 36px; color: #ffd35c; }
   #gate p { margin: 0; font-size: 16px; line-height: 1.6; opacity: 0.92; }
-  #gate .quiz-note { font-size: 14px; opacity: 0.8; }
   #gate .keys { font-size: 14px; line-height: 1.7; opacity: 0.8; }
   #gate .keys b { color: #ffd35c; font-weight: 600; }
   #gate .go { margin-top: 6px; padding: 10px 26px; border-radius: 22px; background: #ffd35c; color: #1b2430; font-weight: 700; }
@@ -333,14 +296,12 @@
     <b>Space</b> 또는 <b>클릭</b> 눈앞의 물건 사용 (가까이 가면 안내가 뜹니다) · <b>P</b> 문자 다시 보기<br>
     <b>F</b> 엎드리기 · <b>M</b> 소리 끄기 · <b>C</b> 방송 자막 · <b>G</b> 안내 모드 (가야 할 길과 할 일 목록)<br>
     <b>N</b> 화면 깜빡임과 핵 섬광 약하게 (빛에 민감한 분)</div>
-  <p class="quiz-note">시작하면 먼저 경보별 행동요령 퀴즈 5문제를 풉니다. 대피를 마친 뒤 같은 퀴즈를 다시 풀고 결과를 봅니다.</p>
   <div class="go">클릭하거나 아무 키나 눌러 시작</div>
 </div>
-<div id="quiz" hidden></div>
 <div id="ending" hidden>
   <h1>성공하셨습니다!</h1>
-  <div class="tiles"></div>
-  <table><thead><tr><th>경보</th><th>걸린 시간</th><th>실수</th><th>퀴즈</th><th>공식 행동요령</th></tr></thead><tbody></tbody></table>
+  <div class="total-box"><div class="label">모든 경보를 마치는 데 걸린 시간</div><div class="total"></div><div class="total-sub"></div></div>
+  <table><thead><tr><th>경보</th><th>걸린 시간</th><th>이럴 때 해야 할 일</th></tr></thead><tbody></tbody></table>
   <div class="buttons"><button class="again">처음부터 다시 (R)</button><button class="save">결과 저장 (.json)</button></div>
 </div>
 <script>
