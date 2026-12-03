@@ -186,16 +186,20 @@ class AntiAir {
     const g = c.createGain();
     g.gain.value = 0.22;
     lp.connect(g).connect(pan).connect(a.out);
-    const nodes = [lp, g, pan];
+    const cracks = [];
     for (let k = 0; k < n; k++) {
       const s = c.createBufferSource();
       s.buffer = buf;
       s.playbackRate.value = 0.8 + Math.random() * 0.3;
       s.connect(lp);
       s.start(t0 + k * 0.08);
-      nodes.push(s);
+      cracks.push(s);
     }
-    a.track(nodes, t0 + n * 0.08 + 0.2);
+    // track() wants the source that ends last first (its 'ended' frees the sounds) and the volume
+    // last. The old order [lp, g, pan, cracks] left the rattle in AlertAudio.playing for good with a
+    // crack as its "volume", so the next stopAll() threw: from the 화생방경보 on, the new 문자, tone
+    // and 방송 never came (the phone kept the 공습경보)
+    a.track([cracks.at(-1), ...cracks.slice(0, -1), lp, pan, g], t0 + n * 0.08 + 0.2);
   }
 }
 

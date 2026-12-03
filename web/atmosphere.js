@@ -386,7 +386,7 @@ export class Atmosphere {
     g.gain.value = 0.45;
     src.connect(g).connect(pan).connect(a.out);
     src.start(t0);
-    a.track([src, g, pan], t0 + len);
+    a.track([src, pan, g], t0 + len);   // track(): the volume node last
   }
 
   respawnEmber(i, anyHeight = false) {

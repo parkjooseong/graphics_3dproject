@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 const ICON_DIR = '../assets/icons/twemoji/';
-const ICONS = { home: ICON_DIR + '1f3e0.svg', tower: ICON_DIR + '1f3e2.svg', shelter: ICON_DIR + '1f6e1.svg', plaza: ICON_DIR + '26f2.svg' };
+const ICONS = { home: ICON_DIR + '1f3e0.svg', tower: ICON_DIR + '1f3e2.svg', shelter: ICON_DIR + '1f687.svg', plaza: ICON_DIR + '26f2.svg' };
 
 export const SIZE = 240;     // CSS pixels
 export const MARGIN = 16;    // CSS pixels from the window corner

@@ -65,10 +65,13 @@ export class AlertAudio {
   }
   stop(h, fade = 0.15) {
     if (!h || !this.playing.has(h)) return;
+    this.playing.delete(h);
     const t = this.ctx.currentTime;
-    h.gain.gain.cancelScheduledValues(t);
-    h.gain.gain.setTargetAtTime(0, t, fade / 3);
-    for (const n of h.nodes) if (n.stop) n.stop(t + fade);
+    try {
+      h.gain.gain?.cancelScheduledValues(t);
+      h.gain.gain?.setTargetAtTime(0, t, fade / 3);
+      for (const n of h.nodes) if (n.stop) n.stop(t + fade);
+    } catch (err) { console.warn('[경보음] 소리 하나를 멈추지 못했습니다:', err); }   // never stops the next alert
   }
   stopAll() { for (const h of [...this.playing]) this.stop(h); }
   // the war sounds go quiet for `sec` seconds (the 문자 tone is heard clearly), then come back
@@ -316,9 +319,8 @@ class Phone {
     this.style = s;
     this.root.dataset.style = s;
   }
-  show(msg, kind = '') {
+  show(msg) {
     const now = new Date();
-    for (const el of this.root.querySelectorAll('.kind')) el.textContent = kind;   // which alert, in red under the title
     const h = now.getHours();
     for (const el of this.root.querySelectorAll('.clock')) el.textContent = `${h % 12 || 12}:${pad(now.getMinutes())}`;
     this.root.querySelector('.when').textContent = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(now.getMinutes())}`;
@@ -360,14 +362,14 @@ export class AlertDelivery {
   smsText(s) { return fill(s.alert.sms, this.vars(s)); }
 
   async deliver(s, attempt) {
-    this.stop();
+    try { this.stop(); } catch (err) { console.error(err); }   // the new 문자 and 방송 come whatever the old sounds did
     const token = this.voice.token;
     const v = this.vars(s);
     const a = s.alert;
     this.note(`alert:${s.id}`);
     console.info(`[경보] ${s.name}: 문자, ${a.siren ? '사이렌, ' : ''}방송 시작`);
     // 1. 위급재난문자 arrives with its tone
-    this.phone.show(fill(a.sms, v), s.id === 'all-clear' ? `${v.prev} 해제` : s.name);
+    this.phone.show(fill(a.sms, v));
     const mini = document.querySelector('#phone-mini .kind');
     if (mini) mini.textContent = s.id === 'all-clear' ? '경보해제' : s.name;
     // the sounds of the alert start at once: the phone's tone and, for 공습·핵, the siren (it used to
