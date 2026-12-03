@@ -297,11 +297,12 @@ export class Interactions {
       info: '창문: 화학 가스가 들어오지 않게 하려면 닫아야 합니다.',
       again: '문과 창문은 이미 닫혀 있습니다.', sound: 'window' });
 
-    // ventilation: a control panel on the west wall by the door, a wall fan above it
-    const wallX = cx - r.size[0] / 2 + 0.16, pz = cz - r.size[1] / 2 + 1.0;
+    // ventilation: a control panel on the north wall between the two desks, a wall fan above it.
+    // That wall is in full view on coming in by the stair door (on the west wall by the door it was
+    // behind the camera, its wall cut away, and the fan looked like a ring on the floor)
+    const px = cx - 0.2, wallZ = cz - r.size[1] / 2 + 0.16;
     const vent = new THREE.Group();
-    vent.position.set(wallX, 0, pz);
-    vent.rotation.y = Math.PI / 2;          // faces into the room (+x)
+    vent.position.set(px, 0, wallZ);        // faces into the room (+z)
     const panel = mesh(new THREE.BoxGeometry(0.42, 0.55, 0.06), grey, [0, 1.35, 0.03]);
     const label = plate('환기장치', 0.36, 0.1, { bg: '#24303a', fg: '#fff', px: 110 });
     label.position.set(0, 1.55, 0.062);
