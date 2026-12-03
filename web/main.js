@@ -284,6 +284,23 @@ const atmosphere = new Atmosphere(scene, { sky, sunDir, audio: alerts.audio,
   carPos: burnt ? [burnt.obj.position.x, burnt.obj.position.z] : undefined });
 // searchlights, anti-aircraft tracers and flak, falling ash, camera shake from the blasts (warfront.js)
 const front = new WarFront(atmosphere);
+// 흔들림·섬광 줄이기 (button next to 안내 모드, or N): for players sensitive to light and motion the
+// camera no longer shakes, nothing on screen blinks (siren flash, banner glow: body.calm in index.html),
+// the nuclear flash is a soft slow glow (nuclear.js, through alerts.flashes) and far blasts only glow dimly
+let calm = false;
+const calmBtn = document.getElementById('calm-btn');
+function setCalm(on) {
+  calm = on;
+  if (alerts.flashes === on) alerts.toggleFlashes();       // flashes are allowed when calm is off
+  atmosphere.calm = on;
+  document.body.classList.toggle('calm', on);
+  calmBtn.classList.toggle('on', on);
+  calmBtn.querySelector('b').textContent = on ? '켜짐' : '꺼짐';
+  doors.showNote(on ? '흔들림·섬광 줄이기를 켰습니다. 화면이 흔들리거나 깜빡이지 않습니다.' : '흔들림·섬광 줄이기를 껐습니다.');
+}
+calmBtn.addEventListener('pointerdown', (e) => e.preventDefault());   // keep focus off it (Space)
+calmBtn.addEventListener('click', () => setCalm(!calm));
+if (params.get('calm')) setCalm(true);
 if (burnt) char(burnt.obj, 1);                     // the burning car is charred
 // what the fire has reached in town: 2 houses burning from the roof, the 3 ruins still smouldering,
 // burnt trees (some still smoking); the small grass fires are atmosphere.js. None of them is a
@@ -504,7 +521,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' && !e.repeat) phoneCall.toggle();          // the 문자 again
   if (e.code === 'KeyI' && !e.repeat) alerts.togglePhoneStyle();   // Galaxy / iPhone look
   if (e.code === 'KeyC' && !e.repeat) doors.showNote(alerts.toggleCaptions() ? '방송 자막을 켰습니다.' : '방송 자막을 껐습니다.');
-  if (e.code === 'KeyN' && !e.repeat) alerts.toggleFlashes();
+  if (e.code === 'KeyN' && !e.repeat) setCalm(!calm);
   if (e.code === 'Enter') stages.skip();
   if (e.code === 'KeyR' && !endingEl.hidden) playAgain();
   if (e.code === 'F12') {
@@ -633,9 +650,9 @@ function step(dt) {
     if (Math.abs(lookPitch - cam.pitch) < 0.01) lookPitch = null;
   }
   updateCamera(dt);
-  if (nuclear.shake.lengthSq()) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
+  if (nuclear.shake.lengthSq() && !calm) { camera.position.add(nuclear.shake); camera.updateMatrixWorld(); }   // shock wave
   front.update(dt);
-  if (front.shake.lengthSq()) { camera.position.add(front.shake); camera.updateMatrixWorld(); }   // blasts nearby
+  if (front.shake.lengthSq() && !calm) { camera.position.add(front.shake); camera.updateMatrixWorld(); }   // blasts nearby
   atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
   seep.update(dt);
   peace.update(dt);
