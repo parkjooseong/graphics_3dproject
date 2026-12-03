@@ -319,9 +319,8 @@ class Phone {
     this.style = s;
     this.root.dataset.style = s;
   }
-  show(msg, kind = '') {
+  show(msg) {
     const now = new Date();
-    for (const el of this.root.querySelectorAll('.kind')) el.textContent = kind;   // which alert, in red under the title
     const h = now.getHours();
     for (const el of this.root.querySelectorAll('.clock')) el.textContent = `${h % 12 || 12}:${pad(now.getMinutes())}`;
     this.root.querySelector('.when').textContent = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(now.getMinutes())}`;
@@ -370,7 +369,7 @@ export class AlertDelivery {
     this.note(`alert:${s.id}`);
     console.info(`[경보] ${s.name}: 문자, ${a.siren ? '사이렌, ' : ''}방송 시작`);
     // 1. 위급재난문자 arrives with its tone
-    this.phone.show(fill(a.sms, v), s.id === 'all-clear' ? `${v.prev} 해제` : s.name);
+    this.phone.show(fill(a.sms, v));
     const mini = document.querySelector('#phone-mini .kind');
     if (mini) mini.textContent = s.id === 'all-clear' ? '경보해제' : s.name;
     // the sounds of the alert start at once: the phone's tone and, for 공습·핵, the siren (it used to
