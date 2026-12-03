@@ -35,7 +35,7 @@ const SEE_THROUGH = ['light', 'traffic', 'parasol', 'flower', 'grass', 'plant', 
 // shelter signs in the town: a green 민방위 대피소 plate on a post, facing the road
 const TOWN = [
   { at: [-26.6, -2.4], rot: 90, text: '민방위 대피소\n지하 대피시설', w: 1.5, h: 0.8,
-    info: { title: '민방위 대피소 표지', text: '정부가 지정한 주민 대피시설 입구입니다. 공습경보나 화생방경보가 울리면 이 계단으로 지하에 대피합니다.', shelter: true } },
+    info: { title: '민방위 대피소 표지', text: '정부가 지정한 주민 대피시설 입구입니다. 공습경보나 핵 경보가 울리면 이 계단으로 지하에 대피합니다.', shelter: true } },
   { at: [-15.8, 2.6], rot: 90, text: '↑ 민방위 대피소\n지하철역 지하 11m', w: 1.5, h: 0.7,
     info: { title: '대피소 방향 표지', text: '가장 가까운 민방위 대피소로 가는 방향과 거리입니다.', shelter: true } },
 ];
