@@ -123,7 +123,7 @@ export const STAGES = [
       { place: 'upstairs', why: '공습 때 지상 건물 위층은 가장 위험합니다.' },
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
-    actions: ['survival-bag', 'shelter-radio', 'first-aid'],
+    actions: ['survival-bag', 'first-aid', 'shelter-radio'],   // in the order they come in the shelter (checklist)
     time: 75,         // s: the shelter has two more things to do (stages without `time` get TIME_LIMIT)
     // trying to leave the house without the bag: the door stays shut (a mistake), go back for it
     carry: [{ action: 'survival-bag', leave: 'home', title: '생존가방을 챙기지 않았습니다!',
