@@ -146,7 +146,7 @@ Twemoji (https://github.com/jdecked/twemoji)의 SVG 네 장입니다. npm 패키
 |---|---|---|
 | `1f3e0.svg` | 🏠 집 | 우리 집 |
 | `1f3e2.svg` | 🏢 빌딩 | 고층 건물 |
-| `1f6e1.svg` | 🛡️ 방패 | 민방위 대피소 |
+| `1f687.svg` | 🚇 지하철 | 지하 대피소 (지하철역) |
 | `26f2.svg` | ⛲ 분수 | 광장 (주민 집결지) |
 
 보고서용 출처 문구: "Twemoji" by Twitter, Inc and other contributors (jdecked/twemoji), licensed under CC BY 4.0
