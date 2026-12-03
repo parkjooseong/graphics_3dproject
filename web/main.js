@@ -343,6 +343,8 @@ const peace = new Peace({ scene, sky, lighting, sun, atmosphere, canvas: rendere
   vignette: document.getElementById('war-vignette'), restore: burntHouses });
 const crowd = new Crowd(await Promise.all(['female-a', 'male-a', 'female-c', 'male-c', 'female-d', 'male-d', 'worker',
   'female-e', 'male-e', 'female-f', 'male-f', 'male-g'].map((n) => place({ model: `mini-characters/character-${n}.glb` }))), Animator);
+// 공습경보: a resident hurt on the way down sits on a shelter bench, waiting for first aid (actions.js)
+actions.addInjured(await place({ model: 'mini-characters/character-male-b.glb' }), Animator);
 stages.on('alert', (s) => {
   const last = s.id === 'all-clear';
   peace.set(last);

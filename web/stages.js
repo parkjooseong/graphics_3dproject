@@ -37,6 +37,8 @@ export const ACTIONS = {
   'gas-valve':       '가스 밸브 잠그기',
   'gear-check':      '방독면 점검',
   'survival-bag':    '생존가방 챙기기',
+  'shelter-radio':   '라디오로 방송 듣기',
+  'first-aid':       '다친 주민 응급처치',
   'gas-mask':        '방독면 쓰기',
   'close-windows':   '문과 창문 닫기',
   'ventilation-off': '환기장치 끄기',
@@ -46,6 +48,7 @@ export const ACTIONS = {
 // target after "go there" and the ones to take along before it
 export const ACTION_AT = {
   'radio': 'home', 'gas-valve': 'home', 'gear-check': 'home', 'survival-bag': 'home',
+  'shelter-radio': 'underground', 'first-aid': 'underground',
   'gas-mask': 'underground', 'seal-vents': 'underground', 'close-windows': 'upstairs', 'ventilation-off': 'upstairs',
 };
 
@@ -120,13 +123,14 @@ export const STAGES = [
       { place: 'upstairs', why: '공습 때 지상 건물 위층은 가장 위험합니다.' },
       { place: 'elevator', title: '엘리베이터를 타면 안 됩니다!', why: '경보가 울리면 정전으로 엘리베이터가 멈춰 갇힐 수 있습니다. 계단을 이용하세요.' },
     ],
-    actions: ['survival-bag'],
+    actions: ['survival-bag', 'shelter-radio', 'first-aid'],
+    time: 75,         // s: the shelter has two more things to do (stages without `time` get TIME_LIMIT)
     // trying to leave the house without the bag: the door stays shut (a mistake), go back for it
     carry: [{ action: 'survival-bag', leave: 'home', title: '생존가방을 챙기지 않았습니다!',
               why: '대피할 때는 물, 비상식량, 손전등, 구급약이 든 생존가방을 챙깁니다.' }],
-    guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하세요.',
-    summary: '공습경보: 생존가방을 챙겨 지하시설로 대피, 계단 이용',
-    answer: '정답: 지하 대피소. 생존가방을 챙겨 계단으로 가까운 지하시설에 대피합니다.',
+    guide: '생존가방을 챙겨 가까운 지하 대피소로 가세요. 엘리베이터 대신 계단을 이용하고, 대피소에서는 라디오로 방송을 들으며 다친 주민을 도우세요.',
+    summary: '공습경보: 생존가방을 챙겨 지하시설로 대피, 계단 이용, 대피 후 방송 청취와 응급처치',
+    answer: '정답: 지하 대피소. 생존가방을 챙겨 계단으로 가까운 지하시설에 대피하고, 대피소에서는 라디오로 방송을 들으며 다친 사람을 돕습니다.',
   },
   {
     id: 'cbr', name: '화생방경보',
