@@ -71,6 +71,8 @@ export const PLACES = {
 //   siren      공습 and 핵: 파상음 1분 between `broadcast` and `after`
 //   after      the rest of the broadcast, heard while the timer runs
 //   repeat     broadcast + after once more from the start (경보해제)
+//   remind     the key lines again every few seconds while the stage runs (alerts.js REMIND); only
+//              sentences that are already recorded, so no new voice files are needed
 //   {time} {region} {prev} are filled in when the alert goes out. The voice lines carry no clock
 //   time, so they can be pre-recorded (assets/sounds/broadcast, see tools/make_broadcast_voice.py).
 export const STAGES = [
@@ -83,7 +85,9 @@ export const STAGES = [
                '{region}에 적의 항공기 공격이 예상되므로 경계경보를 발령합니다.',
                '국민 여러분께서는 집에서 방송을 들으시면서 가스 밸브를 잠그고, 방독면 등 보호장비를 점검하시기 바랍니다.'],
              after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 경계경보를 발령합니다.',
-               '어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
+               '어린이와 노약자가 우선 대피할 수 있도록 해 주시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
+             remind: ['다시 알려드립니다. {region}에 실제 경계경보를 발령합니다.',
+               '국민 여러분께서는 집에서 방송을 들으시면서 가스 밸브를 잠그고, 방독면 등 보호장비를 점검하시기 바랍니다.'] },
     target: 'home',
     wrong: [
       { place: 'underground', why: '경계경보는 대피를 준비하는 단계입니다. 지하 대피소는 공습경보 때 갑니다.' },
@@ -106,7 +110,10 @@ export const STAGES = [
              // after the siren (파상음 1분), as in the official order
              after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 공습경보를 발령합니다.',
                '국민 여러분께서는 생존가방을 챙겨 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
-               '엘리베이터 대신 계단을 이용하시고, 대피한 뒤에도 방송을 계속 들으시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
+               '엘리베이터 대신 계단을 이용하시고, 대피한 뒤에도 방송을 계속 들으시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
+             remind: ['다시 알려드립니다. {region}에 실제 공습경보를 발령합니다.',
+               '국민 여러분께서는 생존가방을 챙겨 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
+               '엘리베이터 대신 계단을 이용하시고, 대피한 뒤에도 방송을 계속 들으시기 바랍니다.'] },
     target: 'underground',
     wrong: [
       { place: 'home', why: '지상 주택은 공습을 막지 못합니다.' },
@@ -130,7 +137,10 @@ export const STAGES = [
                '{region}에 적의 화학 공격이 확인되었으므로 화생방경보를 발령합니다.',
                '즉시 방독면을 착용하시고, 지하에 계신 분은 밖으로 나와 높은 층 실내로 이동하시기 바랍니다.'],
              after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 화생방경보를 발령합니다.',
-               '비옷이나 담요로 피부를 가리시고, 문과 창문을 닫고 환기장치를 끄시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
+               '비옷이나 담요로 피부를 가리시고, 문과 창문을 닫고 환기장치를 끄시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
+             remind: ['다시 알려드립니다. {region}에 실제 화생방경보를 발령합니다.',
+               '즉시 방독면을 착용하시고, 지하에 계신 분은 밖으로 나와 높은 층 실내로 이동하시기 바랍니다.',
+               '비옷이나 담요로 피부를 가리시고, 문과 창문을 닫고 환기장치를 끄시기 바랍니다.'] },
     target: 'upstairs',
     wrong: [
       { place: 'underground', why: '화학 가스는 공기보다 무거워 지하에 고입니다.' },
@@ -157,7 +167,11 @@ export const STAGES = [
              after: ['이 방송은 실제상황입니다.', '다시 알려드립니다. {region}에 실제 핵 경보를 발령합니다.',
                '국민 여러분께서는 엘리베이터 대신 계단을 이용하여 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
                '섬광이 보이면 그 자리에 엎드려 두 손으로 눈과 귀를 막고 입을 벌리시기 바랍니다.',
-               '대피한 뒤에는 출입구와 환기구를 막아 낙진이 들어오지 않게 하시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'] },
+               '대피한 뒤에는 출입구와 환기구를 막아 낙진이 들어오지 않게 하시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
+             remind: ['다시 알려드립니다. {region}에 실제 핵 경보를 발령합니다.',
+               '국민 여러분께서는 엘리베이터 대신 계단을 이용하여 가까운 지하 대피소로 즉시 대피하시기 바랍니다.',
+               '섬광이 보이면 그 자리에 엎드려 두 손으로 눈과 귀를 막고 입을 벌리시기 바랍니다.',
+               '대피한 뒤에는 출입구와 환기구를 막아 낙진이 들어오지 않게 하시기 바랍니다.'] },
     target: 'underground',
     wrong: [
       { place: 'home', why: '지상 주택은 핵 폭발의 폭풍과 열, 방사선을 막지 못합니다. 지하 깊은 곳으로 가세요.' },
@@ -180,7 +194,9 @@ export const STAGES = [
                '{region}에 발령된 {prev}를 해제합니다.',
                '국민 여러분께서는 방송을 계속 들으시면서 피해 복구와 구조 활동에 협조해 주시기 바랍니다.'],
              after: ['국민 여러분께서는 일상생활로 복귀하시기 바랍니다.', '이상 중앙민방위경보통제소에서 알려드렸습니다.'],
-             repeat: true },     // 지역 방송문안: 해제 방송은 처음부터 1회 더
+             repeat: true,       // 지역 방송문안: 해제 방송은 처음부터 1회 더
+             remind: ['{region}에 발령된 {prev}를 해제합니다.',
+               '국민 여러분께서는 방송을 계속 들으시면서 피해 복구와 구조 활동에 협조해 주시기 바랍니다.'] },
     target: 'plaza',
     wrong: [],
     actions: [],
@@ -223,9 +239,16 @@ export class StageMachine {
   }
 
   get stage() { return this.stages[this.index]; }
+  get limit() { return this.stage.time ?? this.timeLimit; }   // seconds for the current stage
 
   on(event, fn) { (this.listeners[event] ??= []).push(fn); return this; }
-  emit(event, ...args) { for (const fn of this.listeners[event] ?? []) fn(...args); }
+  // one listener that throws must not stop the others: before, an error in an early 'alert' listener
+  // left the 문자 and the broadcast of the new stage undelivered (the phone kept the last one)
+  emit(event, ...args) {
+    for (const fn of this.listeners[event] ?? []) {
+      try { fn(...args); } catch (err) { console.error(`[stages] ${event} listener failed:`, err); }
+    }
+  }
 
   placesAt(pos) {
     const ids = new Set();
@@ -243,7 +266,7 @@ export class StageMachine {
   start(i = 0, pos = null) {
     this.index = i;
     this.state = 'running';
-    this.timeLeft = this.timeLimit;
+    this.timeLeft = this.limit;
     this.frozen = false;
     this.reading = false;
     this.held = this.holdOnAlert;   // phonecall.js calls releaseTimer() when the 문자 is first closed
@@ -271,7 +294,7 @@ export class StageMachine {
     if (!c) return false;
     if (!this.warned.has(c.action)) {
       this.warned.add(c.action);
-      this.records[this.index].fails.push({ kind: 'missing', place: room, at: this.timeLimit - this.timeLeft });
+      this.records[this.index].fails.push({ kind: 'missing', place: room, at: this.limit - this.timeLeft });
     }
     this.emit('blocked', this.stage, c);
     return true;
@@ -310,7 +333,7 @@ export class StageMachine {
     if (!this.arrived || !s.actions.every((a) => this.done.has(a))) return;
     const rec = this.records[this.index];
     rec.cleared = true;
-    rec.time = this.timeLimit - this.timeLeft;
+    rec.time = this.limit - this.timeLeft;
     this.state = 'cleared';
     this.pause = CLEAR_PAUSE;
     this.shownAt = performance.now();
@@ -318,7 +341,7 @@ export class StageMachine {
   }
 
   fail(info) {
-    this.records[this.index].fails.push({ kind: info.kind, place: info.place, at: this.timeLimit - this.timeLeft });
+    this.records[this.index].fails.push({ kind: info.kind, place: info.place, at: this.limit - this.timeLeft });
     this.state = 'failed';
     this.failInfo = info;
     this.pause = FAIL_PAUSE;

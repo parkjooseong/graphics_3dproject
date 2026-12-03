@@ -196,6 +196,8 @@
                  background: #fcfcfc; color: #111; border-radius: 24px; padding: 20px 18px 6px; }
   #phone .card .hd { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 700; margin-bottom: 12px; }
   #phone .card .hd svg { width: 20px; height: 20px; flex: none; }
+  #phone .kind { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #e8312f; color: #fff; font-size: 0.72em; font-weight: 700; }
+  #phone .kind:empty, #phone-mini .kind:empty { display: none; }
   #phone .card .body { font-size: 13.5px; line-height: 1.5; max-height: 300px; overflow: auto; word-break: keep-all; }
   #phone .card .when { font-size: 11.5px; color: #777; margin-top: 10px; }
   #phone .card .ok { display: block; width: 100%; margin-top: 8px; padding: 12px 0; border: 0; background: none;
@@ -299,14 +301,14 @@
   <div class="text"></div>
 </div>
 <div id="phone-dim" hidden><div class="hint">아무 곳이나 클릭하거나 <kbd>Space</kbd> 를 누르면 닫힙니다 · 왼쪽 아래 휴대폰 버튼(<kbd>P</kbd>)으로 다시 볼 수 있습니다</div></div>
-<button id="phone-mini" hidden title="위급재난문자 다시 보기 (P)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3" stroke-linecap="round"/><circle cx="17.5" cy="5" r="3.2" fill="#e8312f" stroke="none"/></svg>문자 <kbd>P</kbd></button>
+<button id="phone-mini" hidden title="위급재난문자 다시 보기 (P)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3" stroke-linecap="round"/><circle cx="17.5" cy="5" r="3.2" fill="#e8312f" stroke="none"/></svg><span class="kind"></span> 문자 <kbd>P</kbd></button>
 <div id="phone" hidden data-style="galaxy">
   <div class="screen">
     <div class="status"><span class="clock"></span><i>LTE &#9646;&#9646;&#9646; 87%</i></div>
     <div class="galaxy">
       <div class="dim"></div>
       <div class="card">
-        <div class="hd"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg>위급재난문자</div>
+        <div class="hd"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg>위급재난문자<span class="kind"></span></div>
         <div class="body"></div>
         <div class="when"></div>
         <button class="ok">확인</button>
@@ -315,7 +317,7 @@
     <div class="iphone">
       <div class="lock"><div class="date">오늘</div><div class="clock"></div></div>
       <div class="banner ok">
-        <div class="hd"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg></span><b>위급 재난 문자</b><span class="now">지금</span></div>
+        <div class="hd"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2z" fill="#e8312f"/><path d="M11 9h2v6h-2zm0 8h2v2h-2z" fill="#fff"/></svg></span><b>위급 재난 문자</b><span class="kind"></span><span class="now">지금</span></div>
         <div class="body"></div>
       </div>
     </div>

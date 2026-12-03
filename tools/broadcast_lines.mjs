@@ -23,7 +23,7 @@ const lines = [];
 const seen = new Set();
 STAGES.forEach((s, i) => {
   const vars = { region: REGION, prev: STAGES[i - 1]?.name ?? '' };
-  for (const t of [...s.alert.broadcast, ...(s.alert.after ?? [])]) {
+  for (const t of [...s.alert.broadcast, ...(s.alert.after ?? []), ...(s.alert.remind ?? [])]) {
     const text = t.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
     if (seen.has(text)) continue;
     seen.add(text);
