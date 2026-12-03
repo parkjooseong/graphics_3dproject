@@ -26,6 +26,7 @@ const PHONE_TONE = [853, 960];          // Hz, the two tones of the emergency al
 // follows right after and 10 s of the tone was too long, so it plays one round (about 4 s)
 const PHONE_PATTERN = [[0, 1.8], [2.2, 0.7], [3.2, 0.7]];
 const SIREN = { lo: 300, hi: 640, up: 5, down: 3, length: 60 };     // 파상음 1분
+const REMIND = 14;                      // s of quiet between the repeats of the key instruction (stage.alert.remind)
 
 const pad = (n) => String(n).padStart(2, '0');
 export function clockText(d = new Date()) {          // 문자: "14:05"
@@ -261,6 +262,7 @@ class Broadcast {
   // say one sentence; resolves when it is done (or after a reading-time estimate without a voice)
   say(line, token) {
     this.text.textContent = line;
+    if (token === this.token) console.info(`[방송] ${line}${this.clips.has(line) ? '' : ' (녹음 없음: 브라우저 음성)'}`);
     this.el.hidden = !this.captions;
     const estimate = 0.4 + line.length * READ_RATE;
     const clip = this.clips.get(line);
@@ -314,8 +316,9 @@ class Phone {
     this.style = s;
     this.root.dataset.style = s;
   }
-  show(msg) {
+  show(msg, kind = '') {
     const now = new Date();
+    for (const el of this.root.querySelectorAll('.kind')) el.textContent = kind;   // which alert, in red under the title
     const h = now.getHours();
     for (const el of this.root.querySelectorAll('.clock')) el.textContent = `${h % 12 || 12}:${pad(now.getMinutes())}`;
     this.root.querySelector('.when').textContent = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(now.getMinutes())}`;
@@ -362,8 +365,11 @@ export class AlertDelivery {
     const v = this.vars(s);
     const a = s.alert;
     this.note(`alert:${s.id}`);
+    console.info(`[경보] ${s.name}: 문자, ${a.siren ? '사이렌, ' : ''}방송 시작`);
     // 1. 위급재난문자 arrives with its tone
-    this.phone.show(fill(a.sms, v));
+    this.phone.show(fill(a.sms, v), s.id === 'all-clear' ? `${v.prev} 해제` : s.name);
+    const mini = document.querySelector('#phone-mini .kind');
+    if (mini) mini.textContent = s.id === 'all-clear' ? '경보해제' : s.name;
     // the sounds of the alert start at once: the phone's tone and, for 공습·핵, the siren (it used to
     // come only after the first announcement, so a quick player was already safe before it played).
     // If the audio has been suspended (the browser does that to a page in the background), wake it
@@ -404,6 +410,16 @@ export class AlertDelivery {
     this.note('broadcast-end');
     await this.wait(2, token);
     if (token === this.voice.token) this.voice.el.hidden = true;
+    // 3. while the stage goes on, the loudspeakers repeat the key instruction every REMIND seconds
+    //    (without it the town went silent once the first broadcast was over)
+    while (a.remind && token === this.voice.token) {
+      await this.wait(REMIND, token);
+      if (token !== this.voice.token || this.m.state !== 'running') return;
+      this.note('remind');
+      if (!(await this.voice.run(a.remind.map((x) => fill(x, v)), token))) return;
+      await this.wait(1.5, token);
+      if (token === this.voice.token) this.voice.el.hidden = true;
+    }
   }
 
   wait(sec, token) {

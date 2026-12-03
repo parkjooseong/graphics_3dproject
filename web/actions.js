@@ -1,6 +1,7 @@
 // What the player does after reaching a place (step 5): the objects a stage asks for.
 //   경계경보  집: 라디오 켜기, 가스 밸브 잠그기, 방독면 점검
-//   공습경보  집: 생존가방 챙기기 (then the underground shelter)
+//   공습경보  집: 생존가방 챙기기 (then the underground shelter) / 지하 대피소: 라디오로 방송 듣기,
+//             다친 주민 응급처치 (구급상자)
 //   화생방경보 지하 대피소: 방독면 쓰기 / 위층 사무실: 문과 창문 닫기, 환기장치 끄기
 //   핵 경보   지하 대피소: 환기구 막기 (비닐과 알루미늄 테이프, 낙진 차단)
 //
@@ -100,6 +101,7 @@ export class Interactions {
     this.buildHome(find);
     this.buildShelter();
     this.buildVent();
+    this.buildShelterTasks();
     this.buildOffice(walls.upstairs);
     this.attachments();
 
@@ -223,6 +225,83 @@ export class Interactions {
       again: '방독면을 이미 쓰고 있습니다.', sound: 'cloth' });
   }
 
+  // ---------------------------------------------------------- 지하 대피소 (공습경보)
+  // After coming down the player is not done: 국민안전24 says to keep listening to the broadcast in
+  // the shelter, and the people there help each other. A portable radio on a crate by the benches,
+  // and a resident sitting on a bench with a bleeding knee, a first-aid kit beside them
+  // (the resident's model comes later from main.js: addInjured)
+  buildShelterTasks() {
+    const [cx, cz] = ROOMS.underground.center;
+    // radio: a small box radio with a handle, antenna and speaker grille on a wooden crate
+    const radio = new THREE.Group();
+    radio.position.set(cx + 5.6, 0, cz + 7.9);
+    radio.rotation.y = Math.PI;                       // faces north, into the room
+    const crate = mesh(new THREE.BoxGeometry(0.6, 0.5, 0.45), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.8 }), [0, 0.25, 0]);
+    const body = mesh(new THREE.BoxGeometry(0.42, 0.24, 0.14), red, [0, 0.62, 0]);
+    const grille = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 20), dark, [-0.08, 0.62, 0.071]);
+    grille.rotation.x = Math.PI / 2;
+    const dial = mesh(new THREE.BoxGeometry(0.12, 0.05, 0.01), new THREE.MeshBasicMaterial({ color: 0xffe6a0 }), [0.11, 0.66, 0.071]);
+    const handle = mesh(new THREE.TorusGeometry(0.1, 0.012, 6, 16, Math.PI), dark, [0, 0.74, 0]);
+    const antenna = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.45, 6), grey, [0.17, 0.92, 0]);
+    antenna.rotation.z = -0.35;
+    const lamp = led(0.014);
+    lamp.position.set(0.16, 0.6, 0.072);
+    const label = plate('라디오', 0.3, 0.09, { bg: '#24303a', fg: '#fff', px: 120 });
+    label.position.set(0, 0.36, 0.228);
+    radio.add(crate, body, grille, dial, handle, antenna, lamp, label);
+    this.root.add(radio);
+    radio.updateMatrixWorld(true);
+    const rb = new THREE.Box3().setFromObject(crate);
+    this.colliders.push({ type: 'box', lo: [rb.min.x, rb.min.z], hi: [rb.max.x, rb.max.z], height: 0.5 });
+    this.pick('shelter-radio', radio, new THREE.Box3().setFromObject(radio).expandByScalar(0.08));
+    this.add('shelter-radio', [radio], (on) => { lamp.set(on); dial.material.color.set(on ? 0xfff4c8 : 0x8a7a50); }, {
+      did: '라디오를 켰습니다. 대피소 안에서도 정부의 안내 방송을 계속 들으며 다음 지시를 기다립니다.',
+      info: '휴대용 라디오: 지하에서는 휴대폰이 잘 안 터질 수 있어 라디오로 방송을 듣습니다.',
+      again: '라디오에서 안내 방송이 나오고 있습니다.', sound: ['switch', 'radio'] });
+
+    // the injured resident's bench spot, with a first-aid kit on the floor beside it
+    this.injuredAt = new THREE.Vector3(cx - 2.5, 0, cz + 8.0);   // the second bench from the west (interiors.js)
+    const kit = new THREE.Group();
+    kit.position.set(cx - 1.35, 0, cz + 7.75);
+    kit.add(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.22), new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 }), [0, 0.1, 0]));
+    kit.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.005), red, [0, 0.11, 0.111]));
+    kit.add(mesh(new THREE.BoxGeometry(0.05, 0.16, 0.005), red, [0, 0.11, 0.111]));
+    kit.add(mesh(new THREE.BoxGeometry(0.16, 0.005, 0.05), red, [0, 0.202, 0]));
+    kit.add(mesh(new THREE.BoxGeometry(0.05, 0.005, 0.16), red, [0, 0.202, 0]));
+    this.root.add(kit);
+    this.aidKit = kit;
+  }
+
+  // the injured resident (a Kenney mini character, main.js) sitting on the bench: a red wound on the
+  // knee, a white bandage once helped
+  addInjured({ obj, clips }, Animator) {
+    obj.position.copy(this.injuredAt);
+    obj.rotation.y = Math.PI;                         // faces north, into the room
+    const anim = new Animator(obj, clips);
+    anim.play('sit');
+    this.injured = { obj, anim, cheer: 0 };
+    const k = 1 / obj.scale.x;
+    const leg = obj.getObjectByName('leg-right') ?? obj;
+    const wound = mesh(new THREE.BoxGeometry(0.13 * k, 0.07 * k, 0.13 * k), new THREE.MeshBasicMaterial({ color: 0xb01818 }));
+    const bandage = mesh(new THREE.BoxGeometry(0.15 * k, 0.09 * k, 0.15 * k), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
+    for (const m of [wound, bandage]) { m.position.set(0, -0.12 * k, 0.02 * k); leg.add(m); }
+    bandage.visible = false;
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj).union(new THREE.Box3().setFromObject(this.aidKit)).expandByScalar(0.05);
+    this.pick('first-aid', obj, box);
+    this.pick('first-aid', this.aidKit, new THREE.Box3().setFromObject(this.aidKit).expandByScalar(0.1));
+    this.add('first-aid', [obj, this.aidKit], (done) => {
+      wound.visible = !done;
+      bandage.visible = done;
+      this.aidKit.visible = !done;
+      if (done) { anim.play('emote-yes', { loop: false, restart: true }); this.injured.cheer = anim.duration('emote-yes'); }
+      else anim.play('sit');
+    }, {
+      did: '구급상자로 다친 주민의 상처를 깨끗이 하고 붕대를 감았습니다. 대피소에서는 서로 돕습니다.',
+      info: '다친 주민: 대피하다 무릎을 다쳤습니다. 구급상자로 응급처치를 도울 수 있습니다.',
+      again: '이미 붕대를 감아 드렸습니다.', sound: ['bag', 'cloth'] });
+  }
+
   // ---------------------------------------------------------- 지하 대피소 (핵 경보)
   // an air vent high on the north wall with a roll of aluminium tape and folded plastic sheet on a
   // small box under it. Sealed = the sheet covers the grille, taped down on all four edges
@@ -297,11 +376,12 @@ export class Interactions {
       info: '창문: 화학 가스가 들어오지 않게 하려면 닫아야 합니다.',
       again: '문과 창문은 이미 닫혀 있습니다.', sound: 'window' });
 
-    // ventilation: a control panel on the west wall by the door, a wall fan above it
-    const wallX = cx - r.size[0] / 2 + 0.16, pz = cz - r.size[1] / 2 + 1.0;
+    // ventilation: a control panel on the north wall between the two desks, a wall fan above it.
+    // That wall is in full view on coming in by the stair door (on the west wall by the door it was
+    // behind the camera, its wall cut away, and the fan looked like a ring on the floor)
+    const px = cx - 0.2, wallZ = cz - r.size[1] / 2 + 0.16;
     const vent = new THREE.Group();
-    vent.position.set(wallX, 0, pz);
-    vent.rotation.y = Math.PI / 2;          // faces into the room (+x)
+    vent.position.set(px, 0, wallZ);        // faces into the room (+z)
     const panel = mesh(new THREE.BoxGeometry(0.42, 0.55, 0.06), grey, [0, 1.35, 0.03]);
     const label = plate('환기장치', 0.36, 0.1, { bg: '#24303a', fg: '#fff', px: 110 });
     label.position.set(0, 1.55, 0.062);
@@ -387,6 +467,11 @@ export class Interactions {
 
   update(dt) {
     for (const f of this.spin) if (f.userData.on !== false) f.rotation.z -= dt * 9;
+    const p = this.injured;
+    if (p) {
+      if (p.cheer > 0 && (p.cheer -= dt) <= 0) p.anim.play('sit');   // nods thanks, then sits again
+      p.anim.update(dt);
+    }
   }
 }
 

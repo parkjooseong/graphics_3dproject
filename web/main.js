@@ -22,6 +22,7 @@ import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere } from './atmosphere.js';
 import { Peace, Crowd } from './celebrate.js';
+import { celebration } from './cheersound.js';
 import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
 import { WarFront, MILITARY, tintMilitary, buildSandbags } from './warfront.js';
 import { BvhView, bvhBench } from './bvhview.js';
@@ -343,16 +344,25 @@ const peace = new Peace({ scene, sky, lighting, sun, atmosphere, canvas: rendere
   vignette: document.getElementById('war-vignette'), restore: burntHouses });
 const crowd = new Crowd(await Promise.all(['female-a', 'male-a', 'female-c', 'male-c', 'female-d', 'male-d', 'worker',
   'female-e', 'male-e', 'female-f', 'male-f', 'male-g'].map((n) => place({ model: `mini-characters/character-${n}.glb` }))), Animator);
+// 공습경보: a resident hurt on the way down sits on a shelter bench, waiting for first aid (actions.js)
+actions.addInjured(await place({ model: 'mini-characters/character-male-b.glb' }), Animator);
+let party = null;                 // the celebration sounds (cheersound.js): applause, 만세 shouts, a short tune
 stages.on('alert', (s) => {
   const last = s.id === 'all-clear';
   peace.set(last);
   if (last) crowd.start(); else crowd.hide();
   player.cheering = false;
+  party?.stop(0.2);
+  party = null;
 });
 stages.on('clear', (s) => {
   if (s.id !== 'all-clear') return;
   crowd.cheer(player.pos);
+  // the player cheers with them, turned to the camera so the raised arms are seen from the front
   player.cheering = true;
+  player.lookAt = camera.position.clone();
+  if (actions.wornMask) actions.wornMask.visible = false;   // the danger is over: the 방독면 comes off
+  try { party = celebration(alerts.audio); } catch (err) { console.error(err); }
 });
 if (params.get('stagelog')) {                       // test option: record the machine's events
   stages.log = [];
@@ -439,24 +449,27 @@ function useNearest() {
 // pitch = outdoors; indoors the camera keeps its own pitch (pitchIn, starts higher so it stays over
 // the room), and a vertical drag changes the one in use
 const cam = { yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0), pitch: 0.35, pitchIn: 0.75, dist: 9,
-              target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) };
+              target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), lift: 0 };
 if (params.get('cam')) {
   const [y, pt, r] = params.get('cam').split(',').map(Number);
   Object.assign(cam, { yaw: THREE.MathUtils.degToRad(y), pitch: pt, dist: r });
 }
 const camForward = () => new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
 function updateCamera(dt) {
+  // the last 만세: the camera looks a little below the player, so the player (arms up) stands above
+  // the 성공하셨습니다! card at the bottom of the screen instead of behind it
+  cam.lift += ((player.cheering ? 1 : 0) - cam.lift) * (1 - Math.exp(-3 * dt));
   const goal = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
   cam.target.lerp(goal, 1 - Math.exp(-10 * dt));
   // indoors the camera comes closer and looks down more, so it stays over the room
   // (a ?cam= test view keeps its own numbers)
   const room = roomAt(player.pos.x, player.pos.z), near = room && !params.get('cam');
   const dist = near ? Math.min(cam.dist, 7) : cam.dist;
-  const pitch = near ? cam.pitchIn : cam.pitch;
+  const pitch = (near ? cam.pitchIn : cam.pitch) + (0.5 - cam.pitch) * cam.lift * (near ? 0 : 1);   // over the crowd's heads
   const cp = Math.cos(pitch);
   camera.position.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp)
     .multiplyScalar(dist).add(cam.target);
-  camera.lookAt(cam.target);
+  camera.lookAt(cam.target.x, cam.target.y - 0.9 * cam.lift, cam.target.z);
   camera.updateMatrixWorld();
   lighting.apply(room);
   atmosphere.setIndoor(!!room);

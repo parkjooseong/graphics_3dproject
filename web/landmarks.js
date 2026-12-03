@@ -114,12 +114,13 @@ export class Landmarks {
     const disk = new THREE.Mesh(new THREE.CircleGeometry(PLAZA_R, 72), new THREE.MeshStandardMaterial({
       map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 }));
     disk.rotation.x = -Math.PI / 2;
-    disk.position.set(cx, 0.075, cz);                // just above the path tiles under it
+    disk.position.set(cx, 0.1, cz);                  // above the path tiles under it (the middle one's top is at 0.08:
+    // at 0.075 the grey tile showed through the paving from some camera angles)
     disk.receiveShadow = true;
     const border = new THREE.Mesh(new THREE.RingGeometry(PLAZA_R, PLAZA_R + 0.4, 72), new THREE.MeshStandardMaterial({
       color: 0xe8e2d6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }));
     border.rotation.x = -Math.PI / 2;
-    border.position.set(cx, 0.08, cz);
+    border.position.set(cx, 0.105, cz);
     border.receiveShadow = true;
     this.root.add(disk, border);
   }
