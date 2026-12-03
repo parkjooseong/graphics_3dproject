@@ -258,6 +258,56 @@ class GroundGas {
   }
 }
 
+// 화생방경보 in the underground shelter: the gas is heavier than air and creeps down the stairs.
+// Low yellow puffs start at the stair foot (inlet) and spread over the floor during the first
+// SEEP_TIME seconds, staying thin (the player is told to put on the 방독면 and get out). Not part of
+// Atmosphere.root, which is hidden indoors
+const SEEP_TIME = 35;
+export class SeepGas {
+  constructor(scene, map, room, inlet, n = 160) {
+    this.p = new Particles(n, map, THREE.NormalBlending, true);
+    this.inlet = inlet;
+    this.t = 0;
+    this.on = false;
+    this.level = 0;
+    this.home = new Float32Array(n * 2);
+    const [cx, cz] = room.center, [w, d] = room.size;
+    for (let i = 0; i < n; i++) {
+      this.home[i * 2] = cx + (Math.random() - 0.5) * (w - 1.5);
+      this.home[i * 2 + 1] = cz + (Math.random() - 0.5) * (d - 1.5);
+      this.p.pos[i * 3 + 1] = 0.15 + Math.random() * Math.random() * 1.6;   // mostly near the floor
+      this.p.size[i] = 2.2 + Math.random() * 2.8;
+      const g = 0.55 + Math.random() * 0.12;
+      this.p.color.set([g * 0.92, g, g * 0.38], i * 3);
+      this.p.age[i] = Math.random() * 100;
+      this.p.life[i] = Math.random();                // how far from the inlet this puff gets (0 = first)
+    }
+    this.p.points.visible = false;
+    scene.add(this.p.points);
+  }
+  start(on) { this.on = on; if (on) { this.t = 0; this.level = 0; } }
+  update(dt) {
+    this.level += Math.sign((this.on ? 1 : 0) - this.level) * Math.min(Math.abs((this.on ? 1 : 0) - this.level), dt / (this.on ? 6 : 2));
+    this.p.points.visible = this.level > 0.001;
+    if (!this.p.points.visible) return;
+    if (this.on) this.t += dt;
+    const spread = Math.min(1, this.t / SEEP_TIME);
+    const [ix, iz] = this.inlet;
+    for (let i = 0; i < this.p.n; i++) {
+      this.p.age[i] += dt;
+      const t = this.p.age[i];
+      // a puff leaves the inlet once the spread passes its turn, then slides toward its spot
+      const k = THREE.MathUtils.clamp((spread * 1.3 - this.p.life[i] * 0.9) * 2, 0, 1);
+      const e = k * k * (3 - 2 * k);
+      this.p.pos[i * 3] = ix + (this.home[i * 2] - ix) * e + Math.sin(t * 0.25 + i) * 0.5;
+      this.p.pos[i * 3 + 2] = iz + (this.home[i * 2 + 1] - iz) * e + Math.cos(t * 0.21 + i * 1.7) * 0.5;
+      this.p.rot[i] += this.p.spin[i] * dt * 0.25;
+      this.p.alpha[i] = this.level * (k > 0 ? 0.42 : 0) * (0.75 + 0.25 * Math.sin(t * 0.6 + i));
+    }
+    this.p.commit();
+  }
+}
+
 // ------------------------------------------------------------ everything together
 export class Atmosphere {
   // sky = the town's background / fog Color (shared with nuclear.js), sunDir = direction the sun

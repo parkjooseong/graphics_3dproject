@@ -13,14 +13,14 @@ import { StageMachine } from './stages.js';
 import { PlaceMarkers, StageHud } from './stageview.js';
 import { AlertDelivery } from './alerts.js';
 import { buildInteriors, cutaway, cutStairwell, Doorways, Lighting, roomAt, updateElevator, updateExitTags } from './interiors.js';
-import { floorHeight } from './layout.js';
+import { floorHeight, ROOMS } from './layout.js';
 import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
 import { Guide } from './guide.js';
 import { buildTownSigns, Signs } from './signs.js';
 import { Quiz, saveResult, showResult, summarize } from './quiz.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
-import { Atmosphere } from './atmosphere.js';
+import { Atmosphere, SeepGas } from './atmosphere.js';
 import { Peace, Crowd } from './celebrate.js';
 import { celebration } from './cheersound.js';
 import { Landmarks, PLAZA_PROPS, PLAZA_CENTER } from './landmarks.js';
@@ -336,8 +336,10 @@ const gasFog = (on) => {
   if (on) sky.lerp(GAS_TINT, 0.45);
   if (!lighting.current) { scene.fog.density = lighting.outdoor.fog; scene.fog.color.copy(sky); }
 };
-stages.on('alert', (s) => { atmosphere.setStage(s.id); atmosphere.setGas(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
-stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); gasFog(false); } });
+// and it creeps down into the underground shelter where this stage starts (atmosphere.js SeepGas)
+const seep = new SeepGas(scene, atmosphere.maps.smoke, ROOMS.underground, ROOMS.underground.inside.at);
+stages.on('alert', (s) => { atmosphere.setStage(s.id); atmosphere.setGas(s.id === 'cbr'); seep.start(s.id === 'cbr'); if (s.id === 'cbr') gasFog(true); });
+stages.on('clear', (s) => { if (s.id === 'cbr') { atmosphere.setGas(false); seep.start(false); gasFog(false); } });
 // 경보해제: the town gets its colours back, residents gather at the plaza, and when the player gets
 // there everyone cheers with both arms up (celebrate.js; Kenney Mini Characters, CC0)
 const peace = new Peace({ scene, sky, lighting, sun, atmosphere, canvas: renderer.domElement,
@@ -641,6 +643,7 @@ function step(dt) {
   front.update(dt);
   if (front.shake.lengthSq()) { camera.position.add(front.shake); camera.updateMatrixWorld(); }   // blasts nearby
   atmosphere.update(dt, camera.position, player.pos, camera.quaternion);
+  seep.update(dt);
   peace.update(dt);
   landmarks.update(dt);
   crowd.update(dt);
