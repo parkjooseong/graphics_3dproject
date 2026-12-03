@@ -569,6 +569,7 @@ export class Atmosphere {
       this.nextBoom = BOOM_EVERY[0] + Math.random() * (BOOM_EVERY[1] - BOOM_EVERY[0]);
     }
     this.flash = Math.max(0, this.flash - dt * 0.8);
-    u.uFlash.value = this.flash * (0.75 + 0.25 * Math.sin(this.t * 40));
+    // 흔들림·섬광 줄이기 (main.js calm): a dim, steady glow instead of a bright flickering one
+    u.uFlash.value = this.calm ? Math.min(this.flash, 1) * 0.25 : this.flash * (0.75 + 0.25 * Math.sin(this.t * 40));
   }
 }
