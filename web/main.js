@@ -17,7 +17,7 @@ import { floorHeight, ROOMS } from './layout.js';
 import { approachPoint, groundDistance, Interactions, REACH } from './actions.js';
 import { Guide } from './guide.js';
 import { buildTownSigns, Signs } from './signs.js';
-import { Quiz, saveResult, showResult, summarize } from './quiz.js';
+import { saveResult, showResult, summarize } from './result.js';
 import { NuclearFlash } from './nuclear.js';
 import { PhoneCall } from './phonecall.js';
 import { Atmosphere, SeepGas } from './atmosphere.js';
@@ -28,7 +28,7 @@ import { WarFront, MILITARY, tintMilitary, buildSandbags } from './warfront.js';
 import { BvhView, bvhBench } from './bvhview.js';
 
 const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, phonehold, debug, at, guide, bench, mouse, quiz, finish, bvhbench
+const params = new URLSearchParams(location.search);   // test options: cam, demo, t, stage, nogate, alertlog, phone, phonehold, debug, at, guide, bench, mouse, finish, bvhbench
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
 // ------------------------------------------------------------ renderer and scene
@@ -380,22 +380,16 @@ function startStages(i = 0) {
   stages.start(i, player.pos);
 }
 
-// ------------------------------------------------------------ quiz and result screen (quiz.js)
-// the same 5 questions before the first alert (no feedback) and after the ending (with the reasons),
-// then the time, mistakes and quiz score. ?quiz=0 turns both quizzes off; test runs (?t, ?nogate)
-// have them off unless ?quiz=1
-const quiz = new Quiz();
-const quizOn = params.get('quiz') ? params.get('quiz') !== '0' : !(params.get('t') || params.get('nogate'));
-let quizBefore = null, result = null;
+// ------------------------------------------------------------ result screen (result.js)
+// one page after the ending: the total time and what to do in each alert
+let result = null;
 const endingEl = document.getElementById('ending');
 stages.on('ending', async () => {
-  const after = quizOn ? await quiz.ask('after') : null;
-  result = summarize(stages, quizBefore, after);
+  result = summarize(stages);
   showResult(endingEl, result, stages.stages);
   if (params.get('stagelog')) document.body.dataset.result = JSON.stringify(result);
 });
 function playAgain() {
-  quizBefore = null;           // a second play shows only the after-quiz score
   startStages(0);
 }
 endingEl.querySelector('.again').onclick = playAgain;
@@ -696,7 +690,6 @@ const firstStage = THREE.MathUtils.clamp(Number(params.get('stage') ?? 1), 1, st
 if (params.get('t') || params.get('nogate')) {
   startStages(firstStage);
   if (params.get('finish')) {      // test option: jump to the ending with made-up records (?finish=1)
-    if (quizOn) quizBefore = (await quiz.ask('before')).filter(Boolean);
     stages.records.forEach((r, i) => Object.assign(r, { cleared: true, time: [24.3, 41.8, 52.6, 47.5, 18.2][i] ?? 30,
       fails: i === 1 ? [{ kind: 'wrong', place: 'home', at: 12 }] : i === 2 ? [{ kind: 'missing', place: 'underground', at: 8 }, { kind: 'timeout', place: null, at: 60 }]
       : i === 3 ? [{ kind: 'flash', place: null, at: 21 }] : [] }));
@@ -715,10 +708,6 @@ else {
     gate.removeEventListener('click', go);
     gate.hidden = true;
     await sound.listener.context.resume().catch(() => {});
-    if (quizOn) {
-      const ans = await quiz.ask('before');
-      quizBefore = ans.skipped ? null : ans;
-    }
     startStages(firstStage);
   };
   addEventListener('keydown', go, true);

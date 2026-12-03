@@ -6,7 +6,7 @@
 // on screen for a few seconds after the restart).
 //
 // The machine knows nothing about three.js or the DOM. Other parts (HUD, alert
-// delivery, guide mode, quiz) listen to its events:
+// delivery, guide mode, result screen) listen to its events:
 //   alert(stage, attempt)        a stage starts (first time or after a failure)
 //   timer(stage)                 the countdown starts (if holdOnAlert: when the player first closes the 문자);
 //                                it also stops while the phone fills the screen (reading)
@@ -18,7 +18,7 @@
 //   blocked(stage, carry)        the player tried to leave a room without what the stage needs from it
 //                                (생존가방, 방독면): the door stays shut, it counts as a mistake ('missing'),
 //                                and the player can still go back and take it
-//   ending(records)              all stages cleared (then the after-quiz and the result screen: quiz.js)
+//   ending(records)              all stages cleared (then the result screen: result.js)
 //   arrive(stage, place)         player entered the target place (actions may still be missing)
 //   action(stage, id)            a required action was done (actions.js)
 
@@ -154,7 +154,7 @@ export const STAGES = [
     carry: [{ action: 'gas-mask', leave: 'underground', title: '방독면을 쓰지 않았습니다!',
               why: '화학 가스가 퍼진 밖으로 나가기 전에 방독면부터 씁니다.' }],
     guide: '방독면을 쓰고 지하에서 나와 상가 건물 위층 실내로 가세요. 엘리베이터 대신 계단을 이용하고, 도착하면 문과 창문을 닫으세요.',
-    summary: '화생방경보: 방독면 착용, 지하에서 나와 높은 층 실내로, 문·창문 닫기',
+    summary: '화생방경보: 방독면 착용, 지하에서 나와 높은 층 실내로, 문·창문 닫고 환기장치 끄기',
     answer: '정답: 상가 건물 위층. 방독면을 쓰고 지하에서 나와 계단으로 높은 층 실내에 간 뒤 문과 창문을 닫고 환기장치를 끕니다.',
   },
   {
